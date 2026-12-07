@@ -41,6 +41,29 @@ with sync_playwright() as p:
     pg.screenshot(path=OUT + 'i-phone-orbit.png')
     print('drift phone', pg.evaluate('() => document.querySelector(".hero-art").style.getPropertyValue("--px")'))
     print('errors phone', errs); c.close()
+    # nothing in the portfolio may move when the caption text changes: every lens and every industry, at each layout
+    TOPS = '() => [...document.querySelectorAll("#portfolio .tbtn, #portfolio .cap, #portfolio .map, #portfolio .ghead, #portfolio .chip, #portfolio .ai-btn, #portfolio .note, #innobridge")].filter(e => e.getBoundingClientRect().width).map(e => Math.round(e.getBoundingClientRect().top + scrollY) + ":" + Math.round(e.getBoundingClientRect().height)).join(",")'
+    for w in (951, 1024, 1100, 1280, 1920):
+        c = b.new_context(viewport={'width': w, 'height': 900}); pg = c.new_page(); pg.goto(URL, wait_until='networkidle'); pg.evaluate('document.fonts.ready')
+        seen = set()
+        for lens in ('public', 'private', 'vc', 'ai'):
+            pg.click('.pf-wide .ai-btn' if lens == 'ai' else f'.tbtn[data-lens="{lens}"]'); pg.wait_for_timeout(60); seen.add(pg.evaluate(TOPS))
+        for iid in pg.evaluate('() => [...document.querySelectorAll(".mnode")].map(n => n.dataset.id)'):
+            pg.focus(f'.mnode[data-id="{iid}"]'); pg.wait_for_timeout(40); seen.add(pg.evaluate(TOPS))
+        print('steady desk', w, 'cap', pg.evaluate('() => Math.round(document.querySelector(".cap").getBoundingClientRect().height)'), 'OK' if len(seen) == 1 else f'MOVES ({len(seen)} layouts)  <-- check')
+        c.close()
+    for w in (320, 390, 430, 600, 669, 820):
+        c = b.new_context(viewport={'width': w, 'height': 844}, has_touch=True, is_mobile=True); pg = c.new_page(); pg.goto(URL, wait_until='networkidle'); pg.evaluate('document.fonts.ready')
+        seen = set(); fit = []
+        for lens in ('public', 'private', 'vc'):
+            pg.tap(f'.ghead[data-lens="{lens}"]'); pg.wait_for_timeout(60); seen.add(pg.evaluate(TOPS))
+        pg.tap('.pf-narrow .ai-btn'); pg.wait_for_timeout(60); seen.add(pg.evaluate(TOPS))
+        for iid in pg.evaluate('() => [...document.querySelectorAll(".chip")].map(n => n.dataset.id)'):
+            pg.tap(f'.chip[data-id="{iid}"]'); pg.wait_for_timeout(40); seen.add(pg.evaluate(TOPS))
+            # the text in the middle of the orbit must stay inside the innermost ring
+            fit.append(pg.evaluate('() => { const o = document.querySelector(".ocap").getBoundingClientRect(); const ys = [...document.querySelectorAll(".ocap > *")].map(e => e.getBoundingClientRect()); return Math.round(Math.max(...ys.map(r => r.bottom)) - Math.min(...ys.map(r => r.top))) / Math.round(o.height); }'))
+        print('steady phone', w, 'OK' if len(seen) == 1 else f'MOVES ({len(seen)} layouts)  <-- check', 'orbit text fill', round(max(fit), 2), '' if max(fit) <= 1.12 else ' <-- check')
+        c.close()
     # no JS
     c = b.new_context(viewport={'width': 1280, 'height': 900}, java_script_enabled=False); pg = c.new_page(); pg.goto(URL, wait_until='networkidle')
     pg.locator('#portfolio').scroll_into_view_if_needed(); pg.wait_for_timeout(300); pg.screenshot(path=OUT + 'i-nojs.png')

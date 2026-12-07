@@ -6,18 +6,18 @@ OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '1'
+VERSION = '2'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
 # ---------------------------------------------------------------- data
 TYPES = {
     'public': dict(name='Public equities',
-                   line='Companies with unique value, owned directly and held for years, alongside index funds, gold and other broad holdings.',
-                   mini='Companies we own directly and hold for years.', off=-90, R=240, r=255),
-    'private': dict(name='Private equity', line='Patient capital, committed alongside managers we know well.',
-                    mini='Patient capital, alongside managers we know well.', off=-15, R=165, r=185),
-    'vc': dict(name='Venture capital', line='Early positions in young companies, with time to grow.',
+                   line='Businesses we own directly and hold for years, with index funds and gold as ballast.',
+                   mini='Businesses we own directly and hold for years.', off=-90, R=240, r=255),
+    'private': dict(name='Private equity', line='Property and established businesses in the everyday economy, backed alongside managers we know well.',
+                    mini='Everyday businesses, alongside managers we know well.', off=-15, R=165, r=185),
+    'vc': dict(name='Venture capital', line='Early positions in young technology companies, given the time they need to grow.',
                mini='Early positions in young companies.', off=-90, R=90, r=115),
 }
 ITEMS = [
@@ -169,17 +169,25 @@ def groups():
                    f'<p class="gline">{e(T["line"])}</p><div class="chips">')
         for iid, _, ai, name, line in by_type(t):
             out.append(f'<button type="button" class="chip{" is-lit" if t == "public" else ""}" data-id="{iid}" data-t="{t}"{" data-ai" if ai else ""} data-line="{e(line)}" aria-pressed="false">{e(name)}</button>')
-        out.append(f'</div><p class="gdetail" data-detail="{t}" aria-live="polite"></p></div>')
+        sizers = ''.join(f'<p class="gsize" aria-hidden="true">{e(line)}</p>' for _, _, _, _, line in by_type(t))
+        out.append(f'</div><div class="gslot"><p class="gdetail" data-detail="{t}" aria-live="polite"></p>{sizers}</div></div>')
     out.append(f'<div class="ai-row"><button type="button" class="ai-btn" data-label="{AI_LENS[0]}" data-name="{AI_LENS[1]}" data-line="{e(AI_LENS[2])}" aria-pressed="false">Show the AI stack</button></div>')
     out.append('</div>')
     return '\n'.join(out)
+
+def cap_sizers():
+    """Hidden copies of every caption the box can show. They share its grid cell, so its height never changes."""
+    caps = [('Asset type', TYPES[t]['name'], TYPES[t]['line']) for t in ('public', 'private', 'vc')]
+    caps.append(AI_LENS)
+    caps += [(TYPES[t]['name'], name, line) for _, t, _, name, line in ITEMS]
+    return ''.join(f'<div class="cap-size" aria-hidden="true"><p class="label cs-label">{e(a)}</p><p class="cs-name">{e(b)}</p><p class="cs-line">{e(c)}</p></div>' for a, b, c in caps)
 
 def panel():
     T = TYPES['public']
     btns = ''.join(f'<button type="button" class="tbtn t-{t}{" is-active" if t == "public" else ""}" data-lens="{t}" aria-pressed="{"true" if t == "public" else "false"}"><span class="gdot" aria-hidden="true"></span><span>{TYPES[t]["name"]}</span></button>' for t in ('public', 'private', 'vc'))
     return ('<div class="panel">'
             f'<div class="panel-btns">{btns}<div class="ai-row"><button type="button" class="ai-btn" aria-pressed="false">Show the AI stack</button></div></div>'
-            f'<div class="cap" aria-live="polite"><p class="label cap-label">Asset type</p><p class="cap-name">{T["name"]}</p><p class="cap-line">{e(T["line"])}</p></div>'
+            f'<div class="cap"><div class="cap-live" aria-live="polite"><p class="label cap-label">Asset type</p><p class="cap-name">{T["name"]}</p><p class="cap-line">{e(T["line"])}</p></div>{cap_sizers()}</div>'
             '</div>')
 
 # ---------------------------------------------------------------- InnoBridge circles
@@ -193,19 +201,18 @@ def venn_circle(cls, name, line, dashed, dur, delay):
 def page():
     T = TYPES['public']
     cards = [
-        ('card-1', 'time', 'Time is our edge.', 'No fund life, no redemptions and no one asking for an exit. We can wait years for the right price, and hold for decades once we own it.'),
-        ('card-2', 'compass', 'Value is our compass.', 'We don’t chase the names of the moment. A business exists because it offers something unique, and that is what we look for and hold.'),
-        ('card-3', 'duo', 'Research is our engine.', 'Our research is built from the ground up on human and AI collaboration. It is what sets this fund apart.'),
+        ('card-1', 'time', 'Time is our edge.', 'No fund life, no redemptions and no one asking for an exit. We can wait years for the right price, then hold for decades and let compounding do its work.'),
+        ('card-2', 'compass', 'Value is our compass.', 'Markets reward attention in the short run and substance in the long run. We look for businesses that do something hard in a way others cannot easily copy, and try to pay a price that leaves room to be wrong.'),
+        ('card-3', 'duo', 'Research is our craft.', 'AI helps us read more widely, test our assumptions and find patterns faster. People bring context, skepticism and the willingness to wait when an answer is not yet clear. Our research is built on both.'),
     ]
     cards_html = '\n'.join(f'<article class="card {c}">{icon(k)}<div class="card-text"><h3>{t}</h3><p>{e(b)}</p></div></article>' for c, k, t, b in cards)
-    desc = ('XG Investments is a private evergreen fund in Boston, built on human and AI collaboration. '
-            'Generational growth, across sectors, through the AI shift.')
+    desc = ('XG Investments is a private evergreen fund in Boston. We invest our own capital, hold without a deadline and pair human judgment with AI in our research.')
     return f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>XG Investments · A private evergreen fund, Boston</title>
+<title>XG Investments · A private evergreen fund</title>
 <meta name="description" content="{e(desc)}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4efe8">
@@ -240,10 +247,10 @@ def page():
 
 <section class="hero wrap" aria-labelledby="hero-title" data-hero>
 <div class="hero-head">
-<p class="label">A private evergreen fund · Boston</p>
-<h1 id="hero-title"><span class="ln">Generational growth,</span> <span class="ln">across sectors,</span> <span class="ln">through the <em>AI shift.</em></span></h1>
+<p class="label">A private evergreen fund</p>
+<h1 id="hero-title"><span class="ln">Patient capital</span> <span class="ln">for the age of</span> <span class="ln"><em>intelligence.</em></span></h1>
 </div>
-<p class="hero-sub">XG Investments is a private evergreen fund built on human and AI collaboration. We invest our own capital and hold without a deadline.</p>
+<p class="hero-sub">XG Investments is a private evergreen fund. We invest our own capital, hold without a deadline and pair human judgment with AI in our research.</p>
 <div class="hero-art" aria-hidden="true">
 {art('wide')}
 {art('tall')}
@@ -252,11 +259,11 @@ def page():
 
 <section class="thesis" id="thesis" aria-labelledby="thesis-title">
 <div class="wrap">
-<h2 class="label" id="thesis-title">Why now</h2>
+<h2 class="label" id="thesis-title">Our thesis</h2>
 <p class="statement">Once in a generation, the foundations of the economy are rebuilt. We believe this is <em>one of those times.</em></p>
 <div class="thesis-cols">
-<p>Artificial intelligence is being built in layers: power, chips, cloud, applications. Each layer takes enormous capital and decades to mature, and each will produce a few businesses the world cannot route around.</p>
-<p>The gains will not stop with the builders. As AI works its way through every industry, the companies that use it best will pull ahead. So we invest broadly, in those who build it and those it makes stronger, with the patience to stay.</p>
+<p>Artificial intelligence is becoming infrastructure, built in layers: power, chips, cloud and autonomous systems. Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.</p>
+<p>The gains are unlikely to stop with the builders. As AI works its way through every industry, the companies that use it best should pull ahead. So we invest in both: those who build it and the businesses it makes stronger.</p>
 </div>
 </div>
 </section>
@@ -270,7 +277,7 @@ def page():
 
 <section class="portfolio wrap section" id="portfolio" aria-labelledby="portfolio-title">
 <div class="sec-head"><p class="label">Portfolio</p><h2 id="portfolio-title">What we own.</h2>
-<p class="intro">Public equities, private equity and venture capital, chosen for lasting value and held with patience. Some build the AI economy; others are the businesses it makes stronger. <span class="hint-wide">Pick a group, then move over the map.</span><span class="hint-narrow">Pick a group or tap an industry.</span></p></div>
+<p class="intro">Public equities, private equity and venture capital. We care less about what an asset is called than about whether it will last. <span class="hint-wide">Pick a group, then move over the map.</span><span class="hint-narrow">Pick a group or tap an industry.</span></p></div>
 <div class="pf-wide">
 {panel()}
 {desk_map()}
@@ -284,7 +291,7 @@ def page():
 
 <section class="innobridge" id="innobridge" aria-labelledby="ibb-title">
 <div class="wrap">
-<div class="sec-head"><p class="label">InnoBridge Boston</p><h2 id="ibb-title">Where the research happens.</h2></div>
+<div class="sec-head"><p class="label">InnoBridge</p><h2 id="ibb-title">Where the research happens.</h2></div>
 <div class="ibb-body">
 <div class="ibb-text">
 <p class="ibb-intro">InnoBridge Boston is the research and consulting hub of XG Investments, and home to its human and AI research. It studies industries and markets in depth and develops the methods we invest by.</p>
@@ -310,7 +317,7 @@ def page():
 <footer class="site-footer">
 <div class="wrap">
 <div class="foot-row">
-<p class="foot-brand"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments LLC · Boston</span></p>
+<p class="foot-brand"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments LLC</span></p>
 <div class="foot-legal">
 <p>XG Investments LLC is a private fund and takes no outside investors. Nothing on this site is an offer, a solicitation or investment advice.</p>
 <p>© 2026 XG Investments LLC</p>

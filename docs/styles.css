@@ -152,8 +152,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hero-head { grid-area: head; display: flex; flex-direction: column; gap: 20px; padding-bottom: 28px; position: relative; z-index: 1; }
 .hero h1 {
   font-family: var(--serif); font-weight: 400; letter-spacing: -0.015em; color: var(--ink);
-  font-size: clamp(34px, calc((100vw - 48px) / 7.6), 72px);
-  line-height: 1.07;
+  font-size: clamp(44px, calc((100vw - 48px) / 5.6), 94px);
+  line-height: 1.04;
 }
 .hero h1 .ln { display: block; }
 .hero h1 em { color: var(--accent); }
@@ -258,7 +258,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ocap-name { font-size: calc(29 / 560 * 100cqi); line-height: 1.14; letter-spacing: -0.015em; color: var(--ink); }
 .ocap-mini { font-size: calc(18 / 560 * 100cqi); line-height: 1.33; color: var(--ink-2); }
 
-.groups { display: flex; flex-direction: column; gap: 28px; }
+.groups { display: flex; flex-direction: column; gap: 16px; }
 .group { display: flex; flex-direction: column; gap: 12px; }
 .ghead, .tbtn {
   display: flex; align-items: center; gap: 14px; min-height: 44px; text-align: left;
@@ -267,10 +267,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ghead > span:last-child, .tbtn > span:last-child { font-size: 26px; line-height: 32px; font-weight: 300; letter-spacing: -0.02em; }
 .ghead.is-active, .tbtn.is-active { color: var(--ink); }
 .ghead.is-active .gdot, .tbtn.is-active .gdot { opacity: 1; }
-.gline, .gdetail { font-size: 15px; line-height: 22px; padding-left: 28px; }
+.gline, .gslot { font-size: 15px; line-height: 22px; padding-left: 28px; }
 .gline { color: var(--ink-2); }
+/* the detail line and a hidden copy of every line it can show share one cell, so tapping an industry never moves the page */
+.gslot { display: grid; }
+.gslot > * { grid-area: 1 / 1; min-width: 0; }
 .gdetail { color: var(--ink); }
-.gdetail:empty { display: none; }
+.gsize { visibility: hidden; }
 .chips { padding-left: 28px; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px;
@@ -298,12 +301,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tbtn > span:last-child { font-size: 32px; line-height: 38px; }
 .panel .ai-row { padding-top: 12px; }
 .cap {
-  min-height: 172px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
-  padding: 26px 28px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+  padding: 26px 28px; display: grid;
 }
-.cap-label { font-size: 11px; }
-.cap-name { font-size: 26px; line-height: 32px; font-weight: 300; letter-spacing: -0.02em; color: var(--ink); }
-.cap-line { font-size: 15px; line-height: 23px; color: var(--ink-2); }
+/* the live caption and a hidden copy of every caption share one cell, so the box is always as tall as its tallest text */
+.cap > * { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.cap-size { visibility: hidden; pointer-events: none; }
+.cap-label, .cs-label { font-size: 11px; }
+.cap-name, .cs-name { font-size: 26px; line-height: 32px; font-weight: 300; letter-spacing: -0.02em; color: var(--ink); }
+.cap-line, .cs-line { font-size: 15px; line-height: 23px; color: var(--ink-2); }
 
 .map { position: relative; width: 100%; max-width: 760px; aspect-ratio: 760 / 620; }
 .map-face { position: absolute; left: 12.5%; top: 4.032%; width: 75%; height: 91.935%; border-radius: 50%; background: var(--surface); }
@@ -402,7 +408,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
     grid-template-areas: "head head" "sub art";
     align-items: end; column-gap: 32px;
   }
-  .hero h1 { font-size: clamp(72px, calc((100vw - 64px) / 7.3), 92px); line-height: 1.03; }
+  .hero h1 { font-size: clamp(96px, calc((100vw - 64px) / 5.6), 132px); line-height: 1; }
   .hero-sub { font-size: 20px; line-height: 32px; align-self: end; }
   .hero-art { margin-top: 0; width: 322px; }
   .statement { font-size: 42px; line-height: 50px; }
@@ -449,7 +455,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
     padding-top: 40px; padding-bottom: 120px;
   }
   .hero-head { gap: 28px; padding-bottom: 48px; }
-  .hero h1 { font-size: calc(100vw * 0.0715); line-height: 1; white-space: nowrap; }
+  /* the text column is 100vw - 536px wide here; the headline fills it */
+  .hero h1 { font-size: calc((100vw - 536px) / 4.7); line-height: 1; white-space: nowrap; }
   .hero-sub { align-self: end; }
   .hero-art { width: 416px; }
   .art-wide { display: block; }
@@ -492,7 +499,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .hint-narrow { display: none; }
 
   .hero { grid-template-columns: minmax(0, 1fr) 520px; }
-  .hero h1 { font-size: 92px; line-height: 94px; }
+  .hero h1 { font-size: 120px; line-height: 120px; }
   .hero-art { width: 520px; }
   .statement { font-size: 56px; line-height: 64px; }
   .thesis-cols { padding-left: 33%; }
