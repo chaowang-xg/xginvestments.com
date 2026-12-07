@@ -7,6 +7,8 @@ FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
 VERSION = '1'
+# Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
+PUBLISH_CNAME = False
 
 # ---------------------------------------------------------------- data
 TYPES = {
@@ -373,7 +375,8 @@ def main():
     touch.paste(mark, (24, 24), mark); touch.save(OUT + 'assets/apple-touch-icon.png', optimize=True)
     if os.path.exists(os.path.join(HERE, 'og-image.png')):
         shutil.copy(os.path.join(HERE, 'og-image.png'), OUT + 'assets/og-image.png')
-    open(OUT + 'CNAME', 'w').write('www.xginvestments.com\n')
+    if PUBLISH_CNAME:
+        open(OUT + 'CNAME', 'w').write('www.xginvestments.com\n')
     open(OUT + '.nojekyll', 'w').write('')
     open(OUT + 'robots.txt', 'w').write(f'User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n')
     open(OUT + 'sitemap.xml', 'w').write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>{SITE_URL}</loc></url>\n</urlset>\n')
