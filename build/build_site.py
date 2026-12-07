@@ -8,7 +8,7 @@ LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
 VERSION = '1'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
-PUBLISH_CNAME = False
+PUBLISH_CNAME = True
 
 # ---------------------------------------------------------------- data
 TYPES = {
