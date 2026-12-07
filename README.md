@@ -21,4 +21,6 @@ The share image (`assets/og-image.png`) is rendered by `build/make_og.py`; rerun
 - The InnoBridge "Writing" block is in the page but hidden (`hidden` attribute); remove that attribute once the first research note is posted.
 - Breakpoints follow the approved design boards: phone under 600px (iPhone Duo outer screen is 382px wide), 600px (Duo inner screen upright, 669px), 900px (Duo inner screen sideways, 951px), 1100px desktop.
 - The dark theme follows the device setting.
+- The portfolio caption box (desktop) and the detail line under each group (phone) hold a hidden copy of every text they can show, so their height is fixed and nothing moves when the text changes. `check_interact.py` reports `steady ... OK` for this.
+- The hero headline sizes in `styles.css` are tuned to the width of the current three lines. If the headline changes, retune them and rerun `make_og.py`.
 - `docs/_headers` sets security headers on hosts that read it (Cloudflare Pages, Netlify); GitHub Pages ignores it.

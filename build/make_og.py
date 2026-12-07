@@ -9,14 +9,14 @@ html = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel=
 html,body{{margin:0;width:1200px;height:630px;overflow:hidden;background:#f4efe8;color-scheme:light}}
 .og{{position:relative;width:1200px;height:630px;padding:56px 64px;box-sizing:border-box}}
 .og .brand{{font-size:22px;gap:14px}} .og .brand img{{width:34px;height:34px}}
-.og h1 .ln{{display:block}} .og h1{{font-family:var(--serif);font-weight:400;color:#1f2a24;font-size:80px;line-height:82px;letter-spacing:-0.015em;margin-top:64px;position:relative;z-index:1}}
+.og h1 .ln{{display:block}} .og h1{{font-family:var(--serif);font-weight:400;color:#1f2a24;font-size:104px;line-height:104px;letter-spacing:-0.015em;margin-top:56px;position:relative;z-index:1}}
 .og h1 em{{color:#566b5a}} .og .label{{margin-top:44px;font-size:15px}}
 .og .art-box{{position:absolute;right:64px;top:36px;width:410px}}
 .og .art-wide{{display:block}}
 </style></head><body><div class="og">
 <p class="brand"><img src="assets/xg-symbol.svg" alt=""><span>XG Investments</span></p>
-<h1><span class="ln">Generational growth,</span><span class="ln">across sectors,</span><span class="ln">through the <em>AI shift.</em></span></h1>
-<p class="label">A private evergreen fund · Boston</p>
+<h1><span class="ln">Patient capital</span><span class="ln">for the age of</span><span class="ln"><em>intelligence.</em></span></h1>
+<p class="label">A private evergreen fund</p>
 <div class="art-box">{build_site.art('wide')}</div>
 </div></body></html>'''
 open(SITE + 'og.html', 'w').write(html)
