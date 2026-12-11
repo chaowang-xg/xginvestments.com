@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '2'
+VERSION = '3'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
