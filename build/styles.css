@@ -467,12 +467,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .statement { font-size: 46px; line-height: 54px; }
   .thesis-cols { gap: 24px 72px; padding-top: 64px; padding-left: 25%; }
 
-  .cards { flex-direction: row; align-items: flex-start; gap: 0; }
-  .card { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: stretch; gap: 28px; padding: 32px; min-height: 440px; }
+  /* stepped cards: each card spans three rows, one 72px step lower than the one before,
+     so all three are the same height (the tallest card's) and the steps stay even */
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 72px 72px auto 72px 72px; gap: 0; }
+  .card { min-width: 0; flex-direction: column; align-items: stretch; gap: 28px; padding: 32px; min-height: 440px; }
   .card h3 { font-size: 26px; line-height: 32px; }
   .card-text { margin-top: auto; gap: 12px; }
-  .card-2 { margin-top: 72px; }
-  .card-3 { margin-top: 144px; }
+  .card-1 { grid-column: 1; grid-row: 1 / 4; }
+  .card-2 { grid-column: 2; grid-row: 2 / 5; }
+  .card-3 { grid-column: 3; grid-row: 3 / 6; }
 
   .pf-narrow { display: none; }
   .pf-wide { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 40px; }
