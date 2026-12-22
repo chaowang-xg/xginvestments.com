@@ -231,6 +231,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes xg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes xg-dash { to { stroke-dashoffset: -70; } }
 @keyframes xg-settle { 0% { transform: rotate(-80deg); } 30% { transform: rotate(26deg); } 52% { transform: rotate(-13deg); } 72% { transform: rotate(6deg); } 88% { transform: rotate(-2deg); } 100% { transform: rotate(0deg); } }
+@keyframes xg-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 @keyframes xg-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes xg-para { to { translate: 0 calc(var(--k) * -0.9px); } }
 
@@ -529,7 +530,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .hero-head { gap: 28px; padding-bottom: 48px; }
   /* --room is the height left under the header on the first screen. On short windows the art, and below about 745px
      the headline too, scale down so the headline, the sentence and the art all fit in it. From 874px tall nothing changes */
-  .hero { --room: calc(100svh - 164px); --art-h: clamp(380px, var(--room), 568px); }
+  .hero { --room: calc(100vh - 164px); --art-h: clamp(380px, var(--room), 568px); }
+  @supports (height: 100svh) { .hero { --room: calc(100svh - 164px); } }   /* browsers without svh keep the vh line above */
   /* the text column is at least 100vw - 536px wide here; the headline fills it */
   .hero h1 { font-size: clamp(64px, calc((var(--room) - 220px) / 3), calc((100vw - 536px) / 4.7)); line-height: 1; white-space: nowrap; }
   .hero-sub { align-self: end; }
@@ -608,10 +610,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .js-motion .statement em { opacity: 0.3; transition: opacity 1000ms ease 700ms; }
 .js-motion .statement.is-in em { opacity: 1; }
 /* the map's rings draw themselves, then the hub and the markers arrive */
-.js-motion .pf-wide .orb-base { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1500ms cubic-bezier(.3, .6, .2, 1) 150ms; }
-.js-motion .pf-wide .orb-base:nth-of-type(3) { transition-delay: 300ms; }
-.js-motion .pf-wide .orb-base:nth-of-type(5) { transition-delay: 450ms; }
-.js-motion .pf-wide.is-in .orb-base { stroke-dashoffset: 0; }
+/* the dash pattern is only in force before and during the draw, so a ring always ends as a plain solid line,
+   also in a browser that does not read pathLength on a circle */
+.js-motion .pf-wide:not(.is-in) .orb-base { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.js-motion .pf-wide.is-in .orb-base { animation: xg-draw 1500ms cubic-bezier(.3, .6, .2, 1) 150ms backwards; }
+.js-motion .pf-wide.is-in .orb-base:nth-of-type(3) { animation-delay: 300ms; }
+.js-motion .pf-wide.is-in .orb-base:nth-of-type(5) { animation-delay: 450ms; }
 .js-motion .pf-wide .hub { opacity: 0; transform: scale(0.6); transition: opacity 400ms ease 350ms, transform 700ms cubic-bezier(.3, 1.5, .5, 1) 350ms; }
 .js-motion .pf-wide.is-in .hub { opacity: 1; transform: none; }
 .js-motion .pf-wide .mnode, .js-motion .pf-narrow .onode { opacity: 0; transition: opacity 500ms ease calc(600ms + var(--i, 0) * 70ms); }
@@ -642,13 +646,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .topbar { display: none; }
   .js-motion [data-reveal], .js-motion .pf-wide .hub, .js-motion .ring, .js-motion .c-a, .js-motion .c-b { opacity: 1 !important; transform: none !important; transition: none !important; }
   .js-motion .statement em, .js-motion .mnode, .js-motion .onode, .js-motion .seam { opacity: 1 !important; transition: none !important; }
-  .js-motion .pf-wide .orb-base { stroke-dashoffset: 0 !important; transition: none !important; }
+  .js-motion .pf-wide .orb-base { stroke-dasharray: none !important; animation: none !important; }
 }
 
 /* ------------------------------------------------------------ motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .net-flow, .pulse, .spin, .spin-slow, .float, .oring, .hand, .c-b, .needle { animation: none !important; }
+  .net-flow, .pulse, .spin, .spin-slow, .float, .oring, .hand, .c-b, .needle, .orb-base { animation: none !important; }
   .drift { transition: none; transform: none; }
   .hero-art .drift { animation: none; }
   .topbar, .topbar.is-on, .topbar nav a::after, .needle { transition: none; }
