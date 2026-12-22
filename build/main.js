@@ -14,7 +14,8 @@
   doc.documentElement.classList.add("js");   // the styles lay the page out differently where this script is not running
 
   var root = doc.getElementById("portfolio");
-  if (root) initPortfolio(root);
+  var portfolio = root ? initPortfolio(root) : null;
+  initLayers(portfolio);
   var hero = doc.querySelector("[data-hero]");
   if (hero) initHero(hero);
   initRest();
@@ -173,6 +174,81 @@
       if (map) map.addEventListener("pointermove", function (ev) { if (ev.pointerType === "mouse" && tour.on) tourStop(true); });
     }
 
+    render();
+    // for the thesis picture: open the map on one view, with one industry picked if it names one
+    return {
+      show: function (lens, id) {
+        tourStop(false);
+        state.lens = lens; state.hot = id && items[id] ? id : null;
+        render();
+      }
+    };
+  }
+
+  // ------------------------------------------------------------ thesis picture: pick a layer, read its line, follow it to the map
+  function initLayers(portfolio) {
+    var fig = doc.querySelector("[data-layers]");
+    if (!fig) return;
+    var rows = Array.prototype.slice.call(fig.querySelectorAll("[data-layer]"));
+    var marks = Array.prototype.slice.call(fig.querySelectorAll("[data-mark]"));
+    var cap = { label: fig.querySelector(".lcap-label"), name: fig.querySelector(".lcap-name"), line: fig.querySelector(".lcap-line") };
+    var link = fig.querySelector("[data-layers-link]");
+    if (!rows.length || !cap.label || !cap.name || !cap.line) return;
+    var rest = { label: cap.label.getAttribute("data-hint") || cap.label.textContent, name: cap.name.textContent, line: cap.line.textContent };
+    var state = { on: null, hot: null };   // on: picked with a tap or click; hot: under the pointer or the keyboard focus
+
+    // a pick sends one pulse up from that plate through the plates above it and out along the ring: each layer carries the next
+    var pic = fig.querySelector(".layers-pic");
+    var tops = Array.prototype.slice.call(fig.querySelectorAll(".plate")).map(function (g) { return { id: g.getAttribute("data-mark"), el: g.querySelector(".ptop") }; });
+    var fans = fig.querySelectorAll(".lfan"), dots = fig.querySelectorAll(".ldot");
+    function climb(id) {
+      if (still.matches || !pic || !pic.animate) return;
+      var base = (getComputedStyle(pic).getPropertyValue("--p-top") || "").trim() || "#647b69";
+      var from = -1, wait = 80;
+      tops.forEach(function (t, i) { if (t.id === id) from = i; });
+      if (from < 0) return;   // the ring is not a plate: its own change of state is its answer
+      for (var i = from + 1; i < tops.length; i++, wait += 110) {
+        tops[i].el.animate([{ fill: base }, { fill: "#d3dcd4", offset: 0.35 }, { fill: base }], { duration: 640, delay: wait, easing: "ease-out" });
+      }
+      each(fans, function (f, j) {
+        f.animate([{ stroke: "rgba(251, 248, 243, 0.14)" }, { stroke: "rgba(251, 248, 243, 0.8)", offset: 0.35 }, { stroke: "rgba(251, 248, 243, 0.14)" }],
+          { duration: 700, delay: wait + j * 40, easing: "ease-out" });
+      });
+      each(dots, function (d, j) {
+        d.animate([{ transform: "scale(1)" }, { transform: "scale(1.65)", offset: 0.35 }, { transform: "scale(1)" }],
+          { duration: 700, delay: wait + 120 + j * 40, easing: "ease-out" });
+      });
+    }
+
+    function render() {
+      var id = state.hot || state.on, src = rest;
+      rows.forEach(function (b) {
+        var mine = b.dataset.layer === id;
+        b.classList.toggle("is-on", mine);
+        b.setAttribute("aria-pressed", b.dataset.layer === state.on ? "true" : "false");
+        if (mine) src = { label: b.dataset.label, name: b.dataset.name, line: b.dataset.line };
+      });
+      marks.forEach(function (m) { m.classList.toggle("is-on", m.getAttribute("data-mark") === id); });
+      [["label", src.label], ["name", src.name], ["line", src.line]].forEach(function (t) {
+        if (cap[t[0]].textContent !== t[1]) cap[t[0]].textContent = t[1];
+      });
+    }
+    rows.forEach(function (b) {
+      var id = b.dataset.layer;
+      b.addEventListener("click", function () {
+        state.on = state.on === id ? null : id; state.hot = null; render();
+        if (state.on) climb(id);
+      });
+      b.addEventListener("pointerenter", function (ev) { if (ev.pointerType === "mouse") { state.hot = id; render(); } });
+      b.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse" && state.hot === id) { state.hot = null; render(); } });
+      b.addEventListener("focus", function () { if (b.matches && b.matches(":focus-visible")) { state.hot = id; render(); } });   // keyboard only
+      b.addEventListener("blur", function () { if (state.hot === id) { state.hot = null; render(); } });
+      b.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && (state.on || state.hot)) { state.on = null; state.hot = null; render(); } });
+    });
+    // the link is a plain jump to the portfolio; with the script it also opens the matching view of the map
+    if (link && portfolio) link.addEventListener("click", function () {
+      if (state.on === "ring") portfolio.show("public", null); else portfolio.show("ai", state.on);
+    });
     render();
   }
 
@@ -333,7 +409,7 @@
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) { en.target.classList.toggle("is-resting", !en.isIntersecting); });
     }, { rootMargin: "120px 0px" });
-    each(doc.querySelectorAll(".hero-art, .cards, .pf-wide, .pf-narrow .orbit, .venn"), function (el) { io.observe(el); });
+    each(doc.querySelectorAll(".hero-art, .layers-pic, .cards, .pf-wide, .pf-narrow .orbit, .venn"), function (el) { io.observe(el); });
   }
 
   // ------------------------------------------------------------ sections ease in the first time they come into view
@@ -349,6 +425,15 @@
       });
     }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
     each(blocks, function (el) { io.observe(el); });
+    // a picture that builds itself waits until about half of it is in view, so the first pieces are not set down unseen
+    var built = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        en.target.classList.add("is-in");
+        built.unobserve(en.target);
+      });
+    }, { threshold: 0.45 });
+    each(doc.querySelectorAll("[data-build]"), function (el) { built.observe(el); });
   }
 
   // ------------------------------------------------------------ slim bar: shows once the header has scrolled away, marks the current section

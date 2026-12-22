@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '4'
+VERSION = '5'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
@@ -40,7 +40,19 @@ ITEMS = [
     ('detect', 'vc', False, 'Detection technology', 'Tools that find hazardous contamination on site.'),
     ('robot', 'vc', False, 'Robotics', 'Collaborative robots for the factory floor, and robot kits that teach children to code.'),
 ]
-AI_LENS = ('A lens', 'The AI stack', 'Power, chips, cloud, space and autonomy: the layers of the build.')
+# The layers of the build, bottom first: (map item, name beside its plate, the word in the thesis sentence).
+# This one list drives the thesis sentence, the thesis picture, the map's AI stack view and its line, so they cannot drift apart.
+LAYERS = [('power', 'Power', 'power'), ('semis', 'Chips', 'chips'), ('cloud', 'Cloud', 'cloud'),
+          ('space', 'Space', 'space'), ('auto', 'Autonomy', 'autonomous systems')]
+def listed(words):
+    return ', '.join(words[:-1]) + ' and ' + words[-1]
+AI_LENS = ('A lens', 'The AI stack', listed([n.lower() for _, n, _ in LAYERS]).capitalize() + ': the layers of the build.')
+assert {i[0] for i in ITEMS if i[2]} == {l[0] for l in LAYERS}, 'the AI flags in ITEMS and LAYERS must name the same industries'
+# the thesis, kept here so that the picture can quote it word for word
+THESIS_BUILD = (f'Artificial intelligence is becoming infrastructure, built in layers: {listed([w for _, _, w in LAYERS])}. '
+                'Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.')
+THESIS_SPREAD = 'As AI works its way through every industry, the companies that use it best should pull ahead.'
+THESIS_BOTH = f'The gains are unlikely to stop with the builders. {THESIS_SPREAD} So we invest in both: those who build it and the businesses it makes stronger.'
 e = html.escape
 # GitHub Pages sends no custom headers, so the policy also rides in the page (frame-ancestors only works as a header)
 CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
@@ -100,6 +112,57 @@ def art(kind):
         out.append('</g></g>')
     out.append('</svg>')
     return ''.join(out)
+
+# ---------------------------------------------------------------- thesis: the layers picture
+def layers():
+    """The thesis as a picture: one plate per layer of the build, set down bottom first, and above them a ring of dots for
+    the businesses AI makes stronger. Every row is a button; its caption quotes the map or the thesis, so no new claim is made."""
+    item = {i[0]: i for i in ITEMS}
+    n = len(LAYERS)
+    CX, A, B, T, P = 114, 94, 28, 11, 44          # plate: center x, half width, half height, thickness; P = distance between plates
+    RX, RY, RING_Y, DOTS = 108, 30, 42, 10        # the ring above the stack
+    top_y = RING_Y + RY + 26 + B                  # center of the top plate's upper face
+    ys = [top_y + (n - 1 - i) * P for i in range(n)]   # index 0 is the bottom plate
+    H = ys[0] + B + T + 9
+    f = lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')
+    art = [f'<svg class="layers-art" viewBox="0 0 340 {H}" aria-hidden="true" focusable="false">']
+    for i, (iid, _, _) in enumerate(LAYERS):
+        y = ys[i]
+        art.append(f'<g class="plate" data-mark="{iid}" style="--i:{i}">'
+                   f'<path class="pside-l" d="M{CX - A} {y}L{CX} {y + B}V{y + B + T}L{CX - A} {y + T}Z"/>'
+                   f'<path class="pside-r" d="M{CX} {y + B}L{CX + A} {y}V{y + T}L{CX} {y + B + T}Z"/>'
+                   f'<path class="ptop" d="M{CX - A} {y}L{CX} {y - B}L{CX + A} {y}L{CX} {y + B}Z"/>'
+                   f'<path class="ptick" d="M{CX + A + 5} {f(y + T / 2)}h9"/></g>')
+    dots = [(CX + RX * math.cos(math.radians((j + 0.5) * 360 / DOTS)), RING_Y + RY * math.sin(math.radians((j + 0.5) * 360 / DOTS))) for j in range(DOTS)]
+    art.append('<g class="lring" data-mark="ring">')
+    art.append(''.join(f'<path class="lfan" style="--j:{j}" d="M{CX} {ys[-1]}L{f(x)} {f(y)}"/>' for j, (x, y) in enumerate(dots)))
+    art.append(f'<ellipse class="lorbit" cx="{CX}" cy="{RING_Y}" rx="{RX}" ry="{RY}"/>')
+    art.append(''.join(f'<circle class="ldot ld-{j % 3}" style="--j:{j}" cx="{f(x)}" cy="{f(y)}" r="4.5"/>' for j, (x, y) in enumerate(dots)))
+    art.append('</g></svg>')
+
+    rest = ('Built in layers', AI_LENS[1], AI_LENS[2])   # as the page arrives; main.js changes the label to the hint below
+    hint = 'Pick a layer'
+    ring = ('The businesses it makes stronger', 'Every industry', THESIS_SPREAD)
+    caps = [rest, (hint, rest[1], rest[2]), ring]
+    ly = lambda key, height: f';--ly:{pct(RING_Y / height * 100)}' if key == 'ring' else ''   # the ring's name sits beside the ring
+    row = lambda key, cls, top, height, label, cap, i: (
+        f'<button type="button" class="lrow {cls}" data-layer="{key}" data-label="{e(cap[0])}" data-name="{e(cap[1])}" data-line="{e(cap[2])}" '
+        f'style="top:{pct(top / H * 100)};height:{pct(height / H * 100)};--i:{i}{ly(key, height)}" aria-pressed="false"><span class="lname">{e(label)}</span></button>')
+    ring_h = ys[-1] + T / 2 - P / 2
+    rows = [row('ring', 'lrow-ring', 0, ring_h, 'Every industry', ring, n)]
+    for i in range(n - 1, -1, -1):               # top plate first, as the eye reads the picture
+        iid, short, _ = LAYERS[i]
+        cap = ('Those who build it', item[iid][3], item[iid][4])
+        caps.append(cap)
+        rows.append(row(iid, 'lrow-plate', ys[i] + T / 2 - P / 2, P, short, cap, i))
+    # hidden copies of every caption share the live one's grid cell, so the caption is always as tall as the tallest and nothing moves
+    sizers = ''.join(f'<div class="lcap-size" aria-hidden="true"><div class="lcap-head"><p class="label">{e(a)}</p><p class="lcap-name">{e(b)}</p></div><p class="lcap-line">{e(c)}</p></div>' for a, b, c in caps)
+    pic = f'<div class="layers-pic" data-build role="group" aria-label="{e(AI_LENS[1])}, layer by layer">{"".join(art)}{"".join(rows)}</div>'
+    cap = ('<div class="lcap" data-reveal style="--d:2">'
+           f'<div class="lcap-slot"><div class="lcap-live" aria-live="polite"><div class="lcap-head"><p class="label lcap-label" data-hint="{hint}">{rest[0]}</p><p class="lcap-name">{rest[1]}</p></div><p class="lcap-line">{e(rest[2])}</p></div>{sizers}</div>'
+           '<a class="llink" href="#portfolio" data-layers-link>See these in the portfolio</a>'
+           '</div>')
+    return pic + '\n' + cap
 
 # ---------------------------------------------------------------- card icons
 def icon(kind):
@@ -289,9 +352,12 @@ def page():
 <div class="wrap">
 <h2 class="label" id="thesis-title" data-reveal>Our thesis</h2>
 <p class="statement" data-reveal style="--d:1">Once in a generation, the foundations of the economy are rebuilt. We believe this is <em>one of those times.</em></p>
+<div class="thesis-body" data-layers>
+{layers()}
 <div class="thesis-cols">
-<p data-reveal style="--d:2">Artificial intelligence is becoming infrastructure, built in layers: power, chips, cloud and autonomous systems. Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.</p>
-<p data-reveal style="--d:3">The gains are unlikely to stop with the builders. As AI works its way through every industry, the companies that use it best should pull ahead. So we invest in both: those who build it and the businesses it makes stronger.</p>
+<p data-reveal style="--d:2">{e(THESIS_BUILD)}</p>
+<p data-reveal style="--d:3">{e(THESIS_BOTH)}</p>
+</div>
 </div>
 </div>
 </section>
@@ -436,7 +502,7 @@ def preview(dest=os.path.join(os.path.dirname(HERE), 'preview') + '/'):
     h = open(dest + 'index.html').read()
     h = h.replace(f'?v={VERSION}', '')
     h = h.replace(f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n', '')
-    h = h.replace('</title>\n', '</title>\n<meta name="claude:search" content="Preview of the XG Investments website: a single-page site for a private evergreen fund in Boston, with a serif headline, a sage and ivory palette, an interactive portfolio map by asset type and industry, and a research section for InnoBridge Boston.">\n', 1)
+    h = h.replace('</title>\n', '</title>\n<meta name="claude:search" content="Preview of the XG Investments website: a single-page site for a private evergreen fund in Boston, with a serif headline, a sage and ivory palette, a thesis picture of stacked layers to pick from, an interactive portfolio map by asset type and industry, and a research section for InnoBridge Boston.">\n', 1)
     open(dest + 'index.html', 'w').write(h)
     print('preview', sorted(os.listdir(dest)))
 
