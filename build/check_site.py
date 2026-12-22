@@ -33,6 +33,17 @@ PROBE = r'''() => {
   return out;
 }'''
 
+WALK = r'''async () => {
+  let widest = 0;
+  for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
+    scrollTo({ top: y, behavior: 'instant' });
+    await new Promise(r => setTimeout(r, 180));
+    widest = Math.max(widest, document.documentElement.scrollWidth);
+  }
+  scrollTo({ top: 0, behavior: 'instant' });
+  return widest;
+}'''
+
 report = {}
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -45,8 +56,11 @@ with sync_playwright() as p:
             pg.on('requestfailed', lambda r, errs=errs: errs.append('failed: ' + r.url))
             pg.goto(URL, wait_until='networkidle')
             pg.evaluate('document.fonts.ready')
-            pg.wait_for_timeout(300)
-            info = pg.evaluate(PROBE); info['errors'] = errs
+            # walk down the page so that every block arrives, noting the widest the page gets on the way, then come back up
+            widest = pg.evaluate(WALK)
+            pg.dispatch_event('#portfolio', 'pointerdown')   # the map's tour would otherwise light an industry in the picture
+            pg.wait_for_timeout(1600)
+            info = pg.evaluate(PROBE); info['errors'] = errs; info['sw'] = max(info['sw'], widest)
             pg.screenshot(path=f'{OUT}/{scheme}-{w}.png', full_page=True)
             report[f'{scheme}-{w}'] = info
             ctx.close()

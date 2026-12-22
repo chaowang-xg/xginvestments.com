@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '3'
+VERSION = '4'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
@@ -42,6 +42,8 @@ ITEMS = [
 ]
 AI_LENS = ('A lens', 'The AI stack', 'Power, chips, cloud, space and autonomy: the layers of the build.')
 e = html.escape
+# GitHub Pages sends no custom headers, so the policy also rides in the page (frame-ancestors only works as a header)
+CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 
 def by_type(t):
     return [i for i in ITEMS if i[1] == t]
@@ -60,7 +62,7 @@ def network():
     s = []
     for a, b in LINKS:
         x1, y1, _, _ = NODES[a]; x2, y2, _, _ = NODES[b]
-        s.append(f'<line class="net-base" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>')
+        s.append(f'<line class="net-base" data-l="{a}{b}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>')
     for i, (a, b) in enumerate(LINKS):
         x1, y1, _, _ = NODES[a]; x2, y2, _, _ = NODES[b]
         s.append(f'<line class="net-flow" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" style="animation-delay:-{(i * 0.7) % 6:.1f}s"/>')
@@ -68,7 +70,7 @@ def network():
     s.append('<circle class="spin net-ring2" cx="200" cy="172" r="68"/>')
     s.append('<circle class="pulse net-halo" cx="200" cy="172" r="32" style="animation-delay:-2.5s"/>')
     for i, (k, (x, y, r, c)) in enumerate(NODES.items()):
-        s.append(f'<circle class="pulse {c}" cx="{x}" cy="{y}" r="{r}" style="animation-delay:-{(i * 0.9) % 5:.1f}s"/>')
+        s.append(f'<circle class="pulse {c}" data-n="{k}" cx="{x}" cy="{y}" r="{r}" style="animation-delay:-{(i * 0.9) % 5:.1f}s"/>')
     return ''.join(s)
 
 def art(kind):
@@ -103,17 +105,18 @@ def art(kind):
 def icon(kind):
     a = 'class="ic"'
     if kind == 'time':
-        body = ''.join(f'<circle {a} cx="80" cy="70" r="{r}"/>' for r in (22, 40, 58)) + f'<line {a} x1="80" y1="70" x2="80" y2="12"/><line {a} x1="80" y1="70" x2="121" y2="111"/>'
+        body = (''.join(f'<circle class="ic ring" style="--i:{i}" cx="80" cy="70" r="{r}"/>' for i, r in enumerate((22, 40, 58)))
+                + '<line class="ic" x1="80" y1="70" x2="80" y2="12"/><line class="ic hand" x1="80" y1="70" x2="121" y2="111"/>')
     elif kind == 'compass':
         body = (f'<circle {a} cx="80" cy="70" r="58"/>'
                 + ''.join(f'<line {a} x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>' for x1, y1, x2, y2 in ((80, 12, 80, 21), (138, 70, 129, 70), (80, 128, 80, 119), (22, 70, 31, 70)))
-                + f'<path {a} d="M103 30.2 L87.8 74.5 L57 109.8 L72.2 65.5 Z"/><line {a} x1="72.2" y1="65.5" x2="87.8" y2="74.5"/>')
+                + f'<g class="needle" data-needle><path {a} d="M103 30.2 L87.8 74.5 L57 109.8 L72.2 65.5 Z"/><line {a} x1="72.2" y1="65.5" x2="87.8" y2="74.5"/></g>')
     else:
-        body = (f'<circle {a} cx="60" cy="70" r="54"/><circle class="ic dashed" cx="100" cy="70" r="54"/>'
-                f'<line {a} x1="80" y1="19.8" x2="80" y2="120.2"/>'
-                + ''.join(f'<circle {a} cx="80" cy="{y}" r="3.5"/>' for y in (19.8, 120.2))
-                + '<circle class="ic ic-solid" cx="80" cy="70" r="8"/>')
-    return f'<svg class="icon" width="160" height="140" viewBox="0 0 160 140" aria-hidden="true" focusable="false">{body}</svg>'
+        body = ('<circle class="ic c-a" cx="60" cy="70" r="54"/><circle class="ic dashed c-b" cx="100" cy="70" r="54"/>'
+                '<line class="ic seam" x1="80" y1="19.8" x2="80" y2="120.2"/>'
+                + ''.join(f'<circle class="ic seam" cx="80" cy="{y}" r="3.5"/>' for y in (19.8, 120.2))
+                + '<circle class="ic ic-solid seam" cx="80" cy="70" r="8"/>')
+    return f'<svg class="icon icon-{kind}" width="160" height="140" viewBox="0 0 160 140" aria-hidden="true" focusable="false">{body}</svg>'
 
 # ---------------------------------------------------------------- portfolio: desktop map
 def desk_map():
@@ -123,7 +126,7 @@ def desk_map():
     for t, dur, rev in (('public', 160, False), ('private', 120, True), ('vc', 90, False)):
         R = TYPES[t]['R']
         edge = ' is-edge' if t == 'public' else ''
-        out.append(f'<circle class="orb-base" cx="380" cy="310" r="{R}"/>'
+        out.append(f'<circle class="orb-base" pathLength="1" cx="380" cy="310" r="{R}"/>'
                    f'<circle class="orb-edge spin{edge}" data-t="{t}" cx="380" cy="310" r="{R}" style="animation-duration:{dur}s{";animation-direction:reverse" if rev else ""}"/>')
     out.append('</svg>')
     out.append('<div class="spoke" aria-hidden="true"></div>')
@@ -137,7 +140,7 @@ def desk_map():
             mx, my = 380 + T['R'] * c, 310 + T['R'] * s
             lit = ' is-lit' if t == 'public' else ''
             out.append(f'<button type="button" class="mnode t-{t}{lit}" data-id="{iid}" data-t="{t}"{" data-ai" if ai else ""} data-deg="{round(deg)}" '
-                       f'style="left:{pct(mx / 7.6)};top:{pct(my / 6.2)}" aria-label="{e(name)}">'
+                       f'style="left:{pct(mx / 7.6)};top:{pct(my / 6.2)};--i:{k}" aria-label="{e(name)}">'
                        f'<span class="dot" aria-hidden="true"></span><span class="mlabel at-{side}" aria-hidden="true">{e(name)}</span></button>')
     out.append('</div>')
     return '\n'.join(out)
@@ -153,25 +156,41 @@ def orbit():
             a = math.radians(T['off'] + 360 / len(lst) * k)
             lit = ' is-lit' if t == 'public' else ''
             out.append(f'<button type="button" class="onode t-{t}{lit}" data-id="{iid}" data-t="{t}"{" data-ai" if ai else ""} '
-                       f'style="left:{pct(50 + 50 * math.cos(a))};top:{pct(50 + 50 * math.sin(a))}" aria-label="{e(name)}"><span class="dot" aria-hidden="true"></span></button>')
+                       f'style="left:{pct(50 + 50 * math.cos(a))};top:{pct(50 + 50 * math.sin(a))};--i:{k}" aria-label="{e(name)}"><span class="dot" aria-hidden="true"></span></button>')
         out.append('</div>')
     T = TYPES['public']
     out.append(f'<div class="ocap" aria-live="polite"><p class="ocap-label">Asset type</p><p class="ocap-name">{T["name"]}</p><p class="ocap-mini">{e(T["mini"])}</p></div>')
     out.append('</div>')
     return '\n'.join(out)
 
-def groups():
-    out = ['<div class="groups">']
+def orbit_line():
+    """Phones: the label and line sit under the map, where they can be read. Hidden copies of every text keep the height fixed."""
+    T = TYPES['public']
+    caps = [('Asset type', TYPES[t]['line']) for t in ('public', 'private', 'vc')]
+    caps.append((AI_LENS[0], AI_LENS[2]))
+    caps += [(TYPES[t]['name'], line) for _, t, _, _, line in ITEMS]
+    sizers = ''.join(f'<div class="oline-size" aria-hidden="true"><p class="label ols-label">{e(a)}</p><p class="ols-line">{e(b)}</p></div>' for a, b in caps)
+    return (f'<div class="oline-slot"><div class="oline" aria-live="polite"><p class="label oline-label">Asset type</p><p class="oline-line">{e(T["line"])}</p></div>{sizers}</div>')
+
+def lens_tabs():
+    """Phones: the three groups and the AI stack as one block of four choices under the map."""
+    out = ['<div class="otabs">']
     for t in ('public', 'private', 'vc'):
         T = TYPES[t]
-        out.append(f'<div class="group" data-group="{t}">'
-                   f'<button type="button" class="ghead t-{t}{" is-active" if t == "public" else ""}" data-lens="{t}" data-name="{e(T["name"])}" data-line="{e(T["line"])}" data-mini="{e(T["mini"])}" aria-pressed="{"true" if t == "public" else "false"}"><span class="gdot" aria-hidden="true"></span><span>{T["name"]}</span></button>'
-                   f'<p class="gline">{e(T["line"])}</p><div class="chips">')
+        out.append(f'<button type="button" class="ghead t-{t}{" is-active" if t == "public" else ""}" data-lens="{t}" data-name="{e(T["name"])}" data-line="{e(T["line"])}" data-mini="{e(T["mini"])}" aria-pressed="{"true" if t == "public" else "false"}"><span class="gdot" aria-hidden="true"></span><span>{T["name"]}</span></button>')
+    out.append(f'<button type="button" class="ai-btn" data-label="{AI_LENS[0]}" data-name="{AI_LENS[1]}" data-line="{e(AI_LENS[2])}" aria-pressed="false">Show the AI stack</button>')
+    out.append('</div>')
+    return '\n'.join(out)
+
+def group_panels():
+    """One panel of industries per group. With the script running they share one cell, so the block is as tall as the fullest group
+    and nothing below it moves. Without it the three panels stack, each under its own name."""
+    out = ['<div class="gpanels">']
+    for t in ('public', 'private', 'vc'):
+        out.append(f'<div class="gpanel{" is-on" if t == "public" else ""}" data-group="{t}"><p class="label gpanel-name">{TYPES[t]["name"]}</p><div class="chips">')
         for iid, _, ai, name, line in by_type(t):
             out.append(f'<button type="button" class="chip{" is-lit" if t == "public" else ""}" data-id="{iid}" data-t="{t}"{" data-ai" if ai else ""} data-line="{e(line)}" aria-pressed="false">{e(name)}</button>')
-        sizers = ''.join(f'<p class="gsize" aria-hidden="true">{e(line)}</p>' for _, _, _, _, line in by_type(t))
-        out.append(f'</div><div class="gslot"><p class="gdetail" data-detail="{t}" aria-live="polite"></p>{sizers}</div></div>')
-    out.append(f'<div class="ai-row"><button type="button" class="ai-btn" data-label="{AI_LENS[0]}" data-name="{AI_LENS[1]}" data-line="{e(AI_LENS[2])}" aria-pressed="false">Show the AI stack</button></div>')
+        out.append('</div></div>')
     out.append('</div>')
     return '\n'.join(out)
 
@@ -205,7 +224,7 @@ def page():
         ('card-2', 'compass', 'Value is our compass.', 'Markets reward attention in the short run and substance in the long run. We look for businesses that do something hard in a way others cannot easily copy, and try to pay a price that leaves room to be wrong.'),
         ('card-3', 'duo', 'Research is our craft.', 'AI helps us read more widely, test our assumptions and find patterns faster. People bring context, skepticism and the willingness to wait when an answer is not yet clear. Our research is built on both.'),
     ]
-    cards_html = '\n'.join(f'<article class="card {c}">{icon(k)}<div class="card-text"><h3>{t}</h3><p>{e(b)}</p></div></article>' for c, k, t, b in cards)
+    cards_html = '\n'.join(f'<article class="card {c}" data-reveal style="--d:{i}">{icon(k)}<div class="card-text"><h3>{t}</h3><p>{e(b)}</p></div></article>' for i, (c, k, t, b) in enumerate(cards))
     desc = ('XG Investments is a private evergreen fund in Boston. We invest our own capital, hold without a deadline and pair human judgment with AI in our research.')
     return f'''<!doctype html>
 <html lang="en">
@@ -214,6 +233,7 @@ def page():
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>XG Investments · A private evergreen fund</title>
 <meta name="description" content="{e(desc)}">
+<meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4efe8">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121613">
@@ -238,7 +258,15 @@ def page():
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="site-header wrap" id="top">
+<div class="topbar" data-topbar inert>
+<div class="wrap topbar-in">
+<a class="brand" href="#top" aria-label="XG Investments, back to top"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments</span></a>
+<nav aria-label="Sections, quick bar"><a href="#thesis">Thesis</a><a href="#approach">Approach</a><a href="#portfolio">Portfolio</a><a href="#innobridge">InnoBridge</a></nav>
+</div>
+<div class="topbar-line" aria-hidden="true"></div>
+</div>
+
+<header class="site-header wrap" id="top" data-header>
 <a class="brand" href="#top"><img src="assets/xg-symbol.svg" width="28" height="28" alt=""><span>XG Investments</span></a>
 <nav aria-label="Sections"><a href="#thesis">Thesis</a><a href="#approach">Approach</a><a href="#portfolio">Portfolio</a><a href="#innobridge">InnoBridge</a></nav>
 </header>
@@ -259,52 +287,54 @@ def page():
 
 <section class="thesis" id="thesis" aria-labelledby="thesis-title">
 <div class="wrap">
-<h2 class="label" id="thesis-title">Our thesis</h2>
-<p class="statement">Once in a generation, the foundations of the economy are rebuilt. We believe this is <em>one of those times.</em></p>
+<h2 class="label" id="thesis-title" data-reveal>Our thesis</h2>
+<p class="statement" data-reveal style="--d:1">Once in a generation, the foundations of the economy are rebuilt. We believe this is <em>one of those times.</em></p>
 <div class="thesis-cols">
-<p>Artificial intelligence is becoming infrastructure, built in layers: power, chips, cloud and autonomous systems. Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.</p>
-<p>The gains are unlikely to stop with the builders. As AI works its way through every industry, the companies that use it best should pull ahead. So we invest in both: those who build it and the businesses it makes stronger.</p>
+<p data-reveal style="--d:2">Artificial intelligence is becoming infrastructure, built in layers: power, chips, cloud and autonomous systems. Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.</p>
+<p data-reveal style="--d:3">The gains are unlikely to stop with the builders. As AI works its way through every industry, the companies that use it best should pull ahead. So we invest in both: those who build it and the businesses it makes stronger.</p>
 </div>
 </div>
 </section>
 
 <section class="approach wrap section" id="approach" aria-labelledby="approach-title">
-<div class="sec-head"><p class="label">How we invest</p><h2 id="approach-title">Three things we hold to.</h2></div>
+<div class="sec-head" data-reveal><p class="label">How we invest</p><h2 id="approach-title">Three things we hold to.</h2></div>
 <div class="cards">
 {cards_html}
 </div>
 </section>
 
 <section class="portfolio wrap section" id="portfolio" aria-labelledby="portfolio-title">
-<div class="sec-head"><p class="label">Portfolio</p><h2 id="portfolio-title">What we own.</h2>
+<div class="sec-head" data-reveal><p class="label">Portfolio</p><h2 id="portfolio-title">What we own.</h2>
 <p class="intro">Public equities, private equity and venture capital. We care less about what an asset is called than about whether it will last. <span class="hint-wide">Pick a group, then move over the map.</span><span class="hint-narrow">Pick a group or tap an industry.</span></p></div>
-<div class="pf-wide">
+<div class="pf-wide" data-reveal>
 {panel()}
 {desk_map()}
 </div>
-<div class="pf-narrow">
+<div class="pf-narrow" data-reveal>
 {orbit()}
-{groups()}
+{orbit_line()}
+{lens_tabs()}
+{group_panels()}
 </div>
 <p class="note">Shown for information only. Includes current and earlier investments. Holdings change without notice, and nothing here is a recommendation.</p>
 </section>
 
 <section class="innobridge" id="innobridge" aria-labelledby="ibb-title">
 <div class="wrap">
-<div class="sec-head"><p class="label">InnoBridge</p><h2 id="ibb-title">Where the research happens.</h2></div>
+<div class="sec-head" data-reveal><p class="label">InnoBridge</p><h2 id="ibb-title">Where the research happens.</h2></div>
 <div class="ibb-body">
-<div class="ibb-text">
+<div class="ibb-text" data-reveal>
 <p class="ibb-intro">InnoBridge Boston is the research and consulting hub of XG Investments, and home to its human and AI research. It studies industries and markets in depth and develops the methods we invest by.</p>
 <p class="ibb-sub">InnoBridge Boston LLC is a wholly owned subsidiary of XG Investments.</p>
 </div>
-<div class="venn">
+<div class="venn" data-reveal>
 {venn_circle('vc-1', 'Industries', 'How AI is reshaping each sector.', False, 11, 0)}
 {venn_circle('vc-2', 'Markets', 'Cycles, valuations and where capital is moving.', False, 13, 4)}
 {venn_circle('vc-3', 'Research system', 'The human and AI methods we invest by.', True, 12, 7)}
 <div class="venn-hub" aria-hidden="true">XG</div>
 </div>
 </div>
-<div class="roles">
+<div class="roles" data-reveal>
 <div class="role"><p class="label">Role</p><p>The in-house research and analysis team behind every investment we make.</p></div>
 <!-- Writing: unhide this block (remove "hidden") once the first research note is posted. -->
 <div class="role" hidden><p class="label">Writing</p><p>Research notes will be published here.</p></div>
@@ -316,7 +346,7 @@ def page():
 
 <footer class="site-footer">
 <div class="wrap">
-<div class="foot-row">
+<div class="foot-row" data-reveal>
 <p class="foot-brand"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments LLC</span></p>
 <div class="foot-legal">
 <p>XG Investments LLC is a private fund and takes no outside investors. Nothing on this site is an offer, a solicitation or investment advice.</p>
@@ -389,7 +419,7 @@ def main():
     open(OUT + 'sitemap.xml', 'w').write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>{SITE_URL}</loc></url>\n</urlset>\n')
     open(OUT + '_headers', 'w').write(
         '/*\n'
-        '  Content-Security-Policy: default-src \'self\'; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; script-src \'self\'; font-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'\n'
+        f"  Content-Security-Policy: {CSP}; frame-ancestors 'none'\n"
         '  Referrer-Policy: strict-origin-when-cross-origin\n'
         '  X-Content-Type-Options: nosniff\n'
         '  Permissions-Policy: camera=(), microphone=(), geolocation=()\n'
@@ -405,6 +435,7 @@ def preview(dest=os.path.join(os.path.dirname(HERE), 'preview') + '/'):
     shutil.copytree(OUT, dest, ignore=shutil.ignore_patterns('_headers', 'robots.txt', 'sitemap.xml', '404.html', 'OFL.txt', 'CNAME', '.nojekyll'))
     h = open(dest + 'index.html').read()
     h = h.replace(f'?v={VERSION}', '')
+    h = h.replace(f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n', '')
     h = h.replace('</title>\n', '</title>\n<meta name="claude:search" content="Preview of the XG Investments website: a single-page site for a private evergreen fund in Boston, with a serif headline, a sage and ivory palette, an interactive portfolio map by asset type and industry, and a research section for InnoBridge Boston.">\n', 1)
     open(dest + 'index.html', 'w').write(h)
     print('preview', sorted(os.listdir(dest)))

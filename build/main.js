@@ -1,15 +1,28 @@
-/* XG Investments: portfolio map and hero motion. The page reads fully without this script. */
+/* XG Investments: portfolio map, hero motion and the small touches that answer the visitor.
+   The page reads fully without this script, and everything that moves stays still when the device asks for less motion. */
 (function () {
   "use strict";
 
   // marker-ring radius on the 760 x 620 desktop map, per asset type (geometry only; all copy lives in the HTML)
   var RADIUS = { "public": 240, "private": 165, "vc": 90 };
 
-  var root = document.getElementById("portfolio");
-  if (root) initPortfolio(root);
-  var hero = document.querySelector("[data-hero]");
-  if (hero) initHero(hero);
+  var doc = document;
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+  var hasIO = "IntersectionObserver" in window;
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  doc.documentElement.classList.add("js");   // the styles lay the page out differently where this script is not running
 
+  var root = doc.getElementById("portfolio");
+  if (root) initPortfolio(root);
+  var hero = doc.querySelector("[data-hero]");
+  if (hero) initHero(hero);
+  initRest();
+  initArrival();
+  initTopbar();
+  initCompass();
+
+  // ------------------------------------------------------------ portfolio map
   function initPortfolio(root) {
     var state = { lens: "public", hot: null };
     var all = function (sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
@@ -21,9 +34,11 @@
     var aiSrc = root.querySelector(".ai-btn[data-name]");
     var AI = { label: aiSrc.dataset.label, name: aiSrc.dataset.name, line: aiSrc.dataset.line };
 
-    var items = {};
+    var items = {}, order = [], aiGroup = null;
     all(".chip").forEach(function (c) {
-      items[c.dataset.id] = { id: c.dataset.id, t: c.dataset.t, ai: c.hasAttribute("data-ai"), name: c.textContent, line: c.dataset.line };
+      var it = { id: c.dataset.id, t: c.dataset.t, ai: c.hasAttribute("data-ai"), name: c.textContent, line: c.dataset.line };
+      items[it.id] = it; order.push(it);
+      if (it.ai && !aiGroup) aiGroup = it.t;
     });
     var deg = {};
     all(".mnode").forEach(function (n) { deg[n.dataset.id] = Number(n.dataset.deg); });
@@ -32,12 +47,14 @@
     var lensBtns = all("[data-lens]");
     var aiBtns = all(".ai-btn");
     var edges = all(".orb-edge, .oring");
+    var panels = all(".gpanel");
+    var live = all("[aria-live]");
     var spoke = root.querySelector(".spoke");
     var map = root.querySelector("[data-map]");
     var orbit = root.querySelector("[data-orbit]");
     var cap = { label: root.querySelector(".cap-label"), name: root.querySelector(".cap-name"), line: root.querySelector(".cap-line") };
     var ocap = { label: root.querySelector(".ocap-label"), name: root.querySelector(".ocap-name"), line: root.querySelector(".ocap-mini") };
-    var details = all("[data-detail]");
+    var oline = { label: root.querySelector(".oline-label"), line: root.querySelector(".oline-line") };
 
     function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
 
@@ -65,14 +82,20 @@
       });
       if (orbit) orbit.classList.toggle("is-ai", lens === "ai");
 
+      // phones show one group's industries at a time; the AI stack view shows the group its industries sit in
+      var shown = lens === "ai" ? (aiGroup || "public") : lens;
+      panels.forEach(function (p) {
+        p.classList.toggle("is-on", p.dataset.group === shown);
+        p.classList.toggle("is-ai", lens === "ai");
+      });
+
       var label, name, line, mini;
       if (hot) { label = types[hot.t].name; name = hot.name; line = hot.line; mini = hot.line; }
       else if (lens === "ai") { label = AI.label; name = AI.name; line = AI.line; mini = AI.line; }
       else { label = "Asset type"; name = types[lens].name; line = types[lens].line; mini = types[lens].mini; }
       setText(cap.label, label); setText(cap.name, name); setText(cap.line, line);
       setText(ocap.label, label); setText(ocap.name, name); setText(ocap.line, mini);
-
-      details.forEach(function (d) { setText(d, hot && hot.t === d.dataset.detail ? hot.line : ""); });
+      setText(oline.label, label); setText(oline.line, line);
 
       if (spoke) {
         if (hot && deg[hot.id] !== undefined) {
@@ -85,25 +108,76 @@
       }
     }
 
-    function setHot(id) { if (state.hot !== id) { state.hot = id; render(); } }
-    function setLens(l) { state.lens = l; state.hot = null; render(); }
+    // the visitor picks an industry. On the phone map a tap on another group's marker also brings that group forward
+    function pick(id, follow) {
+      tourStop(false);
+      var it = id ? items[id] : null;
+      if (follow && it && !(state.lens === "ai" ? it.ai : it.t === state.lens)) state.lens = it.t;
+      state.hot = id; render();
+    }
+    function setLens(l) { tourStop(false); state.lens = l; state.hot = null; render(); }
 
     nodes.forEach(function (el) {
-      var id = el.dataset.id;
-      el.addEventListener("click", function () { setHot(id); });
-      el.addEventListener("focus", function () { setHot(id); });
-      if (el.classList.contains("mnode")) el.addEventListener("mouseenter", function () { setHot(id); });
+      var id = el.dataset.id, onPhoneMap = el.classList.contains("onode");
+      el.addEventListener("click", function () { pick(id, onPhoneMap); });
+      el.addEventListener("focus", function () { if (state.hot !== id) pick(id, false); });
+      if (el.classList.contains("mnode")) el.addEventListener("mouseenter", function () { if (state.hot !== id) pick(id, false); });
     });
-    if (map) map.addEventListener("mouseleave", function () { setHot(null); });
+    if (map) map.addEventListener("mouseleave", function () { if (state.hot) pick(null, false); });
     lensBtns.forEach(function (b) { b.addEventListener("click", function () { setLens(b.dataset.lens); }); });
     aiBtns.forEach(function (b) { b.addEventListener("click", function () { setLens(state.lens === "ai" ? "public" : "ai"); }); });
+
+    // The first time the map comes into view it lights a few industries in turn, to show that it answers.
+    // It runs once, only from the untouched state, and stops for good at the first touch, key or pointer move.
+    var tour = { on: false, done: false, timer: 0 };
+    function tourStop(clear) {
+      tour.done = true;
+      clearTimeout(tour.timer);
+      if (!tour.on) return;
+      tour.on = false;
+      live.forEach(function (el) { el.setAttribute("aria-live", "polite"); });
+      if (clear) { state.hot = null; render(); }
+    }
+    function tourStart() {
+      if (tour.done || tour.on || still.matches || state.hot || state.lens !== "public") return;
+      var mine = order.filter(function (it) { return it.t === "public"; });
+      var stops = [0, 2, 4, 6].map(function (i) { return mine[i]; }).filter(Boolean);
+      if (stops.length < 2) return;
+      tour.on = true;
+      live.forEach(function (el) { el.setAttribute("aria-live", "off"); });   // screen readers are not read a tour nobody asked for
+      var i = 0;
+      (function step() {
+        if (!tour.on) return;
+        if (i >= stops.length) { tourStop(true); return; }
+        state.hot = stops[i++].id; render();
+        tour.timer = setTimeout(step, 1500);
+      })();
+    }
+    if (hasIO && !still.matches) {
+      var inView = 0;   // the desktop map or the phone map, whichever this layout shows
+      var seen = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting === !!en.target.xgSeen) return;
+          en.target.xgSeen = en.isIntersecting;
+          inView += en.isIntersecting ? 1 : -1;
+        });
+        if (tour.done) return;
+        if (tour.on) { if (inView <= 0) tourStop(true); return; }   // scrolled away mid-tour: it does not come back
+        clearTimeout(tour.timer);   // passed by before it began: it waits for the next visit
+        if (inView > 0) tour.timer = setTimeout(tourStart, 1700);   // after the rings have drawn
+      }, { threshold: 0.6 });
+      if (map) seen.observe(map);
+      if (orbit) seen.observe(orbit);
+      root.addEventListener("pointerdown", function () { tourStop(true); });
+      root.addEventListener("keydown", function () { tourStop(true); });
+      if (map) map.addEventListener("pointermove", function (ev) { if (ev.pointerType === "mouse" && tour.on) tourStop(true); });
+    }
 
     render();
   }
 
+  // ------------------------------------------------------------ hero: plates drift with the pointer, the network answers it
   function initHero(hero) {
-    var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    var still = window.matchMedia("(prefers-reduced-motion: reduce)");
     var art = hero.querySelector(".hero-art");
     if (!art) return;
     var frame = 0, nx = 0, ny = 0;
@@ -120,5 +194,196 @@
       if (Math.abs(x - nx) > 0.01 || Math.abs(y - ny) > 0.01) { nx = x; ny = y; queue(); }
     });
     hero.addEventListener("mouseleave", function () { nx = 0; ny = 0; queue(); });
+
+    // the network: one copy per layout, only one of them shown
+    var nets = [];
+    each(art.querySelectorAll(".art"), function (svg) {
+      var net = { svg: svg, nodes: {}, links: [] };
+      each(svg.querySelectorAll("[data-n]"), function (c) { net.nodes[c.dataset.n] = c; });
+      each(svg.querySelectorAll("[data-l]"), function (l) { net.links.push({ a: l.dataset.l.charAt(0), b: l.dataset.l.charAt(1), el: l }); });
+      nets.push(net);
+    });
+    function shown() {
+      for (var i = 0; i < nets.length; i++) if (nets[i].svg.getBoundingClientRect().width) return nets[i];
+      return null;
+    }
+    function centers(net) {
+      var out = {};
+      Object.keys(net.nodes).forEach(function (k) {
+        var r = net.nodes[k].getBoundingClientRect();
+        out[k] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      return out;
+    }
+    function nearest(net, x, y) {
+      var c = centers(net), best = null, bd = Infinity;
+      Object.keys(c).forEach(function (k) {
+        var d = Math.pow(c[k].x - x, 2) + Math.pow(c[k].y - y, 2);
+        if (d < bd) { bd = d; best = k; }
+      });
+      return best;
+    }
+
+    // a pulse travels out from one node along the links, one hop at a time
+    function ping(net, start) {
+      if (!net || !net.nodes[start] || !net.nodes[start].animate || still.matches) return;
+      var depth = {}, todo = [start];
+      depth[start] = 0;
+      while (todo.length) {
+        var k = todo.shift();
+        net.links.forEach(function (l) {
+          var other = l.a === k ? l.b : (l.b === k ? l.a : null);
+          if (other && depth[other] === undefined) { depth[other] = depth[k] + 1; todo.push(other); }
+        });
+      }
+      var HOP = 120;
+      Object.keys(depth).forEach(function (k) {
+        net.nodes[k].animate([
+          { transform: "scale(1)", stroke: "rgba(251, 248, 243, 0.6)", strokeWidth: 0 },
+          { transform: "scale(1.7)", stroke: "rgba(251, 248, 243, 0.35)", strokeWidth: 8, offset: 0.35 },
+          { transform: "scale(1)", stroke: "rgba(251, 248, 243, 0)", strokeWidth: 14 }
+        ], { duration: 700, delay: depth[k] * HOP, easing: "ease-out" });
+      });
+      net.links.forEach(function (l) {
+        if (depth[l.a] === undefined || depth[l.b] === undefined) return;
+        l.el.animate([
+          { stroke: "#7e9381", strokeWidth: 1 },
+          { stroke: "#fbf8f3", strokeWidth: 2.2, offset: 0.3 },
+          { stroke: "#7e9381", strokeWidth: 1 }
+        ], { duration: 640, delay: Math.min(depth[l.a], depth[l.b]) * HOP + 40, easing: "ease-out" });
+      });
+    }
+    art.addEventListener("pointerdown", function (ev) {
+      var net = shown();
+      if (net) ping(net, nearest(net, ev.clientX, ev.clientY));
+    });
+
+    // nodes near the pointer brighten, with the links between them
+    var near = 0, mx = 0, my = 0;
+    function mark() {
+      near = 0;
+      var net = shown();
+      if (!net) return;
+      var c = centers(net), lit = {}, R2 = 78 * 78;
+      Object.keys(c).forEach(function (k) { lit[k] = Math.pow(c[k].x - mx, 2) + Math.pow(c[k].y - my, 2) < R2; });
+      Object.keys(lit).forEach(function (k) { net.nodes[k].classList.toggle("is-near", lit[k]); });
+      net.links.forEach(function (l) { l.el.classList.toggle("is-near", !!(lit[l.a] || lit[l.b])); });
+    }
+    function clearNear() {
+      nets.forEach(function (net) {
+        Object.keys(net.nodes).forEach(function (k) { net.nodes[k].classList.remove("is-near"); });
+        net.links.forEach(function (l) { l.el.classList.remove("is-near"); });
+      });
+    }
+    art.addEventListener("pointermove", function (ev) {
+      if (ev.pointerType !== "mouse" || still.matches) return;
+      mx = ev.clientX; my = ev.clientY;
+      if (!near) near = requestAnimationFrame(mark);
+    });
+    art.addEventListener("pointerleave", clearNear);
+
+    // once, shortly after the page opens, the network wakes from its center
+    if (!still.matches) setTimeout(function () { var net = shown(); if (net && window.scrollY < 200) ping(net, "F"); }, 1400);
+  }
+
+  // ------------------------------------------------------------ the compass needle follows the pointer and swings back to its heading
+  function initCompass() {
+    var needle = doc.querySelector("[data-needle]");
+    if (!needle || !needle.closest) return;
+    var card = needle.closest(".card"), zone = needle.closest(".cards") || card, svg = needle.ownerSVGElement;
+    if (!card || !svg) return;
+    var REST = 30;   // the heading the needle is drawn at, in degrees clockwise from north
+    var angle = 0, frame = 0, px = 0, py = 0, timer = 0;
+    function lead() {
+      frame = 0;
+      var r = svg.getBoundingClientRect();
+      var cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+      var want = Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90 - REST;
+      angle += ((want - angle + 540) % 360) - 180;   // the short way round from where it is
+      needle.classList.add("is-led");
+      needle.style.transform = "rotate(" + angle.toFixed(1) + "deg)";
+    }
+    function release() {
+      if (!needle.classList.contains("is-led")) return;
+      var back = ((angle % 360) + 540) % 360 - 180;   // the same heading, written so that the swing home is the short one
+      needle.style.transition = "none";
+      needle.style.transform = "rotate(" + back.toFixed(1) + "deg)";
+      needle.getBoundingClientRect();
+      needle.style.transition = "";
+      needle.classList.remove("is-led");
+      needle.style.transform = "";
+      angle = 0;
+    }
+    zone.addEventListener("pointermove", function (ev) {
+      if (ev.pointerType !== "mouse" || still.matches) return;
+      px = ev.clientX; py = ev.clientY;
+      if (!frame) frame = requestAnimationFrame(lead);
+    });
+    zone.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") release(); });   // a lifted finger also "leaves"
+    card.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" || still.matches) return;
+      px = ev.clientX; py = ev.clientY; lead();
+      clearTimeout(timer); timer = setTimeout(release, 650);
+    });
+  }
+
+  // ------------------------------------------------------------ moving pieces rest while they are off screen
+  function initRest() {
+    if (!hasIO) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { en.target.classList.toggle("is-resting", !en.isIntersecting); });
+    }, { rootMargin: "120px 0px" });
+    each(doc.querySelectorAll(".hero-art, .cards, .pf-wide, .pf-narrow .orbit, .venn"), function (el) { io.observe(el); });
+  }
+
+  // ------------------------------------------------------------ sections ease in the first time they come into view
+  function initArrival() {
+    var blocks = doc.querySelectorAll("[data-reveal]");
+    if (!hasIO || still.matches || !blocks.length) return;
+    doc.documentElement.classList.add("js-motion");
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        en.target.classList.add("is-in");
+        io.unobserve(en.target);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    each(blocks, function (el) { io.observe(el); });
+  }
+
+  // ------------------------------------------------------------ slim bar: shows once the header has scrolled away, marks the current section
+  function initTopbar() {
+    var bar = doc.querySelector("[data-topbar]"), head = doc.querySelector("[data-header]");
+    if (!bar || !head || !hasIO) return;
+    // Only one of the two menus takes the keyboard at a time: the page header while it is in view, the bar once it is not.
+    // A menu that still holds the focus is left alone until the focus moves on.
+    var on = false;
+    function sync() {
+      var show = on ? bar : head, hide = on ? head : bar;
+      show.removeAttribute("inert");
+      if (!hide.contains(doc.activeElement)) hide.setAttribute("inert", "");
+    }
+    new IntersectionObserver(function (entries) {
+      on = !entries[entries.length - 1].isIntersecting;
+      bar.classList.toggle("is-on", on);
+      sync();
+    }).observe(head);
+    each([head, bar], function (el) { el.addEventListener("focusout", function () { setTimeout(sync, 0); }); });
+
+    var links = {}, ids = [], inView = {};
+    each(bar.querySelectorAll("nav a"), function (a) {
+      var id = a.getAttribute("href").slice(1);
+      if (doc.getElementById(id)) { links[id] = a; ids.push(id); }
+    });
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { inView[en.target.id] = en.isIntersecting; });
+      var now = null;
+      ids.forEach(function (id) { if (inView[id]) now = id; });
+      if (!now) return;   // between two sections the last one stays marked
+      ids.forEach(function (id) {
+        if (id === now) links[id].setAttribute("aria-current", "location"); else links[id].removeAttribute("aria-current");
+      });
+    }, { rootMargin: "-45% 0px -55% 0px" });   // a line a little above the middle of the window
+    ids.forEach(function (id) { spy.observe(doc.getElementById(id)); });
   }
 })();
