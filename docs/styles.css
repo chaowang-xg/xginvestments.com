@@ -235,6 +235,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes xg-glow { 0%, 8%, 100% { fill: var(--p-top); } 3% { fill: var(--p-glow); } }
 @keyframes xg-fan { 0%, 9%, 100% { stroke: rgba(251, 248, 243, 0.14); } 4% { stroke: rgba(251, 248, 243, 0.55); } }
 @keyframes xg-twinkle { 0%, 9%, 100% { transform: scale(1); } 4% { transform: scale(1.4); } }
+@keyframes xg-post { 0%, 8%, 100% { stroke: var(--p-up); } 3% { stroke: var(--p-up-hi); } }
+@keyframes xg-postpay { 0%, 8%, 100% { stroke: var(--p-pay); } 3% { stroke: var(--p-pay-hi); } }
+@keyframes xg-coin { 0%, 9%, 100% { fill: var(--dot); } 4% { fill: var(--p-pay-hi); } }
+@keyframes xg-payline { 0%, 9%, 100% { opacity: 0; } 4% { opacity: 0.7; } }
+@keyframes xg-paid { 0%, 8%, 100% { fill: var(--p-right); } 3% { fill: var(--p-paid); } }
 @keyframes xg-set { from { opacity: 0; transform: translateY(-34px); } }
 @keyframes xg-fade { from { opacity: 0; } }
 @keyframes xg-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -254,14 +259,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .thesis-cols { display: flex; flex-direction: column; gap: 20px; }
 .thesis-cols p { font-size: 18px; line-height: 30px; color: var(--on-deep); text-wrap: pretty; }
 
-/* the thesis as a picture: one plate per layer of the build, and above them a ring for the businesses AI makes stronger.
+/* the thesis as a picture: one plate per layer of the AI stack, and above them a ring for every industry that uses it.
+   Posts join neighbouring plates: supply climbs the left ones (ivory), money comes down the right ones (sand).
    The band keeps its colors in both themes, so the picture does too. Each row of the picture is one button (main.js) */
-.layers-pic {
-  position: relative; width: 100%; max-width: 340px;
+.layers-fig {
+  width: 100%; max-width: 340px;
   --p-top: #647b69; --p-left: #4b5e4f; --p-right: #415245; --p-glow: #95a999; --p-line: rgba(251, 248, 243, 0.62);
+  --p-up: rgba(251, 248, 243, 0.5); --p-up-hi: #fbf8f3; --p-pay: rgba(226, 211, 190, 0.66); --p-pay-hi: #f0e2cb; --p-paid: #8f8a70;
 }
+.layers-pic { position: relative; width: 100%; }
 .layers-art { width: 100%; height: auto; overflow: visible; }
-.plate path, .lorbit, .lfan { vector-effect: non-scaling-stroke; }
+.plate path, .lorbit, .lfan, .lpay, .lpost, .lchev { vector-effect: non-scaling-stroke; }
+.lpost, .lchev { fill: none; stroke-width: 1; transition: stroke 260ms ease; }
+.lchev { stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lp-up { stroke: var(--p-up); }
+.lp-dn { stroke: var(--p-pay); }
+.lgap.is-live .lp-up { stroke: var(--p-up-hi) !important; }   /* the picked layer's own two links: what it takes and what it hands on */
+.lgap.is-live .lp-dn { stroke: var(--p-pay-hi) !important; }
+.lpay { fill: none; stroke: var(--p-pay-hi); stroke-width: 1; opacity: 0; }
 .plate { transition: transform 420ms cubic-bezier(.2, .8, .2, 1); }
 .plate path { stroke: var(--p-line); stroke-width: 1; stroke-linejoin: round; transition: fill 260ms ease, stroke 260ms ease; }
 .ptop { fill: var(--p-top); }
@@ -272,19 +287,25 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .plate.is-on path { stroke: #fbf8f3; }
 .plate.is-on .ptop { fill: #fbf8f3 !important; }   /* over the pulse, which keeps time underneath */
 .plate.is-on .pside-l { fill: #dfe6df; }
-.plate.is-on .pside-r { fill: #c3cec4; }
+.plate.is-on .pside-r { fill: #c3cec4 !important; }
 .lorbit { fill: none; stroke: rgba(251, 248, 243, 0.4); stroke-width: 1; stroke-dasharray: 2 5; stroke-linecap: round; transition: stroke 260ms ease; }
 .lfan { fill: none; stroke: rgba(251, 248, 243, 0.14); stroke-width: 1; transition: stroke 260ms ease; }
-.ldot { fill: #fbf8f3; transform-box: fill-box; transform-origin: center; transition: fill 260ms ease, transform 420ms cubic-bezier(.2, .8, .2, 1); }
-.ld-1 { fill: #c9bdaf; }
-.ld-2 { fill: #b9c7ba; }
+.ldot { --dot: #fbf8f3; fill: var(--dot); transform-box: fill-box; transform-origin: center; transition: fill 260ms ease, transform 420ms cubic-bezier(.2, .8, .2, 1); }
+.ld-1 { --dot: #c9bdaf; }
+.ld-2 { --dot: #b9c7ba; }
 .lring.is-on .lorbit { stroke: rgba(251, 248, 243, 0.9); }
-.lring.is-on .lfan { stroke: rgba(251, 248, 243, 0.42) !important; }
+.lring.is-on .lfan, .lring.is-near .lfan { stroke: rgba(251, 248, 243, 0.42) !important; }
 .lring.is-on .ldot { fill: #fbf8f3; transform: scale(1.3) !important; }
 .lrow { position: absolute; left: 0; width: 100%; display: block; text-align: left; color: var(--on-deep-label); border-radius: 10px; }
 .lname { position: absolute; left: 68.2%; top: var(--ly, 50%); transform: translateY(-50%); font-size: 15px; line-height: 20px; white-space: nowrap; transition: color 200ms ease; }
 .lrow.is-on .lname { color: var(--on-deep); font-weight: 600; }
 .lrow:focus-visible, .llink:focus-visible { outline-color: var(--on-deep); }
+/* the key under the picture: which way each thing moves between the layers */
+.lkey { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 14px 0 0 6%; font-size: 13px; line-height: 20px; color: var(--on-deep-label); }
+.lkey li { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.lkey-i { flex: none; width: 10px; height: 12px; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.lkey-up .lkey-i { stroke: var(--p-up-hi); }
+.lkey-dn .lkey-i { stroke: var(--p-pay-hi); }
 .lcap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .lcap-slot { display: grid; width: 100%; max-width: 340px; }
 .lcap-live, .lcap-size { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 6px; }
@@ -531,7 +552,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .hero-art { margin-top: 0; width: 322px; }
   .statement { font-size: 42px; line-height: 50px; }
   .thesis-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "pic cap" "cols cols"; gap: 48px 40px; align-items: center; }
-  .layers-pic { grid-area: pic; }
+  .layers-fig { grid-area: pic; }
   .lcap { grid-area: cap; }
   .thesis-body .thesis-cols { grid-area: cols; padding-top: 0; }
   .thesis-cols { flex-direction: row; gap: 20px; }
@@ -643,7 +664,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .statement { font-size: 56px; line-height: 64px; }
   /* the picture takes the empty third beside the paragraphs, which stay where they were; its caption runs under them on their two columns */
   .thesis-body { grid-template-columns: 33% minmax(0, 1fr); grid-template-areas: "pic cols" "pic cap"; gap: 0; padding-left: 0; align-items: start; }
-  .layers-pic { width: calc(100% - 48px); }
+  .layers-fig { width: calc(100% - 48px); }
   .lcap { margin-top: 40px; padding-top: 22px; width: 100%; border-top: 1px solid rgba(251, 248, 243, 0.2); }
   .lcap-slot { max-width: none; }
   .lcap-live, .lcap-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 72px; align-items: start; }
@@ -688,14 +709,22 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .js-motion .pf-wide .mnode, .js-motion .pf-narrow .onode { opacity: 0; transition: opacity 500ms ease calc(600ms + var(--i, 0) * 70ms); }
 .js-motion .pf-wide.is-in .mnode, .js-motion .pf-narrow.is-in .onode { opacity: 1; }
 /* the thesis picture builds itself once it is well in view: plates are set down bottom first, then the ring and the names */
-.js-motion .layers-pic:not(.is-in) .plate, .js-motion .layers-pic:not(.is-in) .lring, .js-motion .layers-pic:not(.is-in) .lrow { opacity: 0; }
+.js-motion .layers-pic:not(.is-in) .plate, .js-motion .layers-pic:not(.is-in) .lring, .js-motion .layers-pic:not(.is-in) .lrow,
+.js-motion .layers-pic:not(.is-in) .lgap, .js-motion .layers-pic:not(.is-in) + .lkey { opacity: 0; }
+.js-motion .layers-pic.is-in .lgap { animation: xg-fade 500ms ease calc(var(--g) * 150ms + 750ms) backwards; }
+.js-motion .lkey { transition: opacity 600ms ease 1200ms; }
 .js-motion .layers-pic.is-in .plate { animation: xg-set 900ms cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 150ms) backwards; }
 .js-motion .layers-pic.is-in .lrow { animation: xg-fade 600ms ease calc(var(--i) * 150ms + 300ms) backwards; }
 .js-motion .layers-pic.is-in .lring { animation: xg-fade 900ms ease 900ms backwards; }
-/* once built, a quiet pulse climbs the plates and runs out along the ring every twelve seconds */
+/* once built, two quiet runs every twelve seconds. Supply: a light climbs the plates and the left posts and runs out along the ring.
+   Money, six seconds later: the ring turns to sand and the color comes down the right posts, plate by plate */
 .js-motion .layers-pic.is-in .ptop { animation: xg-glow 12s ease-in-out infinite; animation-delay: calc(2600ms + var(--i) * 300ms); }
+.js-motion .layers-pic.is-in .lgap .lp-up { animation: xg-post 12s ease-in-out infinite; animation-delay: calc(2750ms + var(--g) * 300ms); }
 .js-motion .layers-pic.is-in .lfan { animation: xg-fan 12s ease-in-out infinite; animation-delay: calc(4100ms + var(--j) * 60ms); }
-.js-motion .layers-pic.is-in .ldot { animation: xg-twinkle 12s ease-in-out infinite; animation-delay: calc(4350ms + var(--j) * 60ms); }
+.js-motion .layers-pic.is-in .ldot { animation: xg-twinkle 12s ease-in-out infinite, xg-coin 12s ease-in-out infinite; animation-delay: calc(4350ms + var(--j) * 60ms), calc(8600ms + var(--j) * 60ms); }
+.js-motion .layers-pic.is-in .lpay { animation: xg-payline 12s ease-in-out infinite; animation-delay: calc(8800ms + var(--j) * 60ms); }
+.js-motion .layers-pic.is-in .pside-r { animation: xg-paid 12s ease-in-out infinite; animation-delay: calc(10700ms - var(--i) * 300ms); }
+.js-motion .layers-pic.is-in .lgap .lp-dn { animation: xg-postpay 12s ease-in-out infinite; animation-delay: calc(10550ms - var(--g) * 300ms); }
 /* card icons: rings grow, the needle swings and settles, the two circles come together */
 .js-motion .ring { opacity: 0; transform: scale(0.5); transition: opacity 600ms ease, transform 900ms cubic-bezier(.2, .7, .2, 1); transition-delay: calc(250ms + var(--i, 0) * 140ms + var(--d, 0) * 110ms); }
 .js-motion .card.is-in .ring { opacity: 1; transform: none; }
@@ -723,14 +752,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .js-motion [data-reveal], .js-motion .pf-wide .hub, .js-motion .ring, .js-motion .c-a, .js-motion .c-b { opacity: 1 !important; transform: none !important; transition: none !important; }
   .js-motion .statement em, .js-motion .mnode, .js-motion .onode, .js-motion .seam { opacity: 1 !important; transition: none !important; }
   .js-motion .pf-wide .orb-base { stroke-dasharray: none !important; animation: none !important; }
-  .js-motion .layers-pic .plate, .js-motion .layers-pic .lring, .js-motion .layers-pic .lrow { opacity: 1 !important; animation: none !important; }
+  .js-motion .layers-pic .plate, .js-motion .layers-pic .lring, .js-motion .layers-pic .lrow, .js-motion .layers-pic .lgap, .js-motion .lkey { opacity: 1 !important; animation: none !important; }
 }
 
 /* ------------------------------------------------------------ motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .net-flow, .pulse, .spin, .spin-slow, .float, .oring, .hand, .c-b, .needle, .orb-base { animation: none !important; }
-  .ptop, .lfan, .ldot, .layers-pic .plate, .layers-pic .lring, .layers-pic .lrow { animation: none !important; }
+  .ptop, .pside-r, .lfan, .lpay, .ldot, .lpost, .lchev, .layers-pic .plate, .layers-pic .lring, .layers-pic .lrow, .layers-pic .lgap { animation: none !important; }
   .plate, .ldot { transition: none; }
   .drift { transition: none; transform: none; }
   .hero-art .drift { animation: none; }

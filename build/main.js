@@ -185,43 +185,64 @@
     };
   }
 
-  // ------------------------------------------------------------ thesis picture: pick a layer, read its line, follow it to the map
+  // ------------------------------------------------------------ thesis picture: pick a layer, read what it is and what it hands on
   function initLayers(portfolio) {
     var fig = doc.querySelector("[data-layers]");
     if (!fig) return;
-    var rows = Array.prototype.slice.call(fig.querySelectorAll("[data-layer]"));
-    var marks = Array.prototype.slice.call(fig.querySelectorAll("[data-mark]"));
+    var list = function (sel) { return Array.prototype.slice.call(fig.querySelectorAll(sel)); };
+    var rows = list("[data-layer]"), marks = list("[data-mark]");
     var cap = { label: fig.querySelector(".lcap-label"), name: fig.querySelector(".lcap-name"), line: fig.querySelector(".lcap-line") };
     var link = fig.querySelector("[data-layers-link]");
     if (!rows.length || !cap.label || !cap.name || !cap.line) return;
     var rest = { label: cap.label.getAttribute("data-hint") || cap.label.textContent, name: cap.name.textContent, line: cap.line.textContent };
     var state = { on: null, hot: null };   // on: picked with a tap or click; hot: under the pointer or the keyboard focus
 
-    // a pick sends one pulse up from that plate through the plates above it and out along the ring: each layer carries the next
-    var pic = fig.querySelector(".layers-pic");
-    var tops = Array.prototype.slice.call(fig.querySelectorAll(".plate")).map(function (g) { return { id: g.getAttribute("data-mark"), el: g.querySelector(".ptop") }; });
-    var fans = fig.querySelectorAll(".lfan"), dots = fig.querySelectorAll(".ldot");
-    function climb(id) {
-      if (still.matches || !pic || !pic.animate) return;
-      var base = (getComputedStyle(pic).getPropertyValue("--p-top") || "").trim() || "#647b69";
-      var from = -1, wait = 80;
-      tops.forEach(function (t, i) { if (t.id === id) from = i; });
-      if (from < 0) return;   // the ring is not a plate: its own change of state is its answer
-      for (var i = from + 1; i < tops.length; i++, wait += 110) {
-        tops[i].el.animate([{ fill: base }, { fill: "#d3dcd4", offset: 0.35 }, { fill: base }], { duration: 640, delay: wait, easing: "ease-out" });
+    // the picture's parts, bottom first: plate i, and gap i between plate i and plate i + 1 with its two posts
+    var pic = fig.querySelector(".layers-pic"), ring = fig.querySelector(".lring");
+    var plates = list(".plate").map(function (g) { return { id: g.getAttribute("data-mark"), top: g.querySelector(".ptop"), side: g.querySelector(".pside-r") }; });
+    var gaps = list(".lgap").map(function (g) { return { el: g, up: g.querySelectorAll(".lp-up"), down: g.querySelectorAll(".lp-dn") }; });
+    var fans = fig.querySelectorAll(".lfan"), pays = fig.querySelectorAll(".lpay"), dots = fig.querySelectorAll(".ldot");
+    function place(id) {                   // a plate's place in the stack; the ring sits above the last plate; -1 for nothing
+      if (id === "ring") return plates.length;
+      for (var i = 0; i < plates.length; i++) if (plates[i].id === id) return i;
+      return -1;
+    }
+
+    // A pick shows the two things that pass through that layer. Supply runs up from it, through the layers above and out along the ring.
+    // Money runs down from it, through the layers below. From the ring there is only the way down.
+    function flow(id) {
+      var at = place(id);
+      if (still.matches || at < 0 || !pic || !pic.animate) return;
+      var css = getComputedStyle(pic), read = function (name, alt) { return (css.getPropertyValue(name) || "").trim() || alt; };
+      var c = { top: read("--p-top", "#647b69"), side: read("--p-right", "#415245"), up: read("--p-up", "rgba(251, 248, 243, 0.34)"), upHi: read("--p-up-hi", "#fbf8f3"),
+        pay: read("--p-pay", "rgba(226, 211, 190, 0.5)"), payHi: read("--p-pay-hi", "#f0e2cb"), paid: read("--p-paid", "#8f8a70") };
+      function flash(el, prop, from, to, wait, ms) {
+        var a = {}, b = {}, z = {};
+        a[prop] = from; b[prop] = to; b.offset = 0.35; z[prop] = from;
+        el.animate([a, b, z], { duration: ms || 640, delay: wait, easing: "ease-out" });
       }
-      each(fans, function (f, j) {
-        f.animate([{ stroke: "rgba(251, 248, 243, 0.14)" }, { stroke: "rgba(251, 248, 243, 0.8)", offset: 0.35 }, { stroke: "rgba(251, 248, 243, 0.14)" }],
-          { duration: 700, delay: wait + j * 40, easing: "ease-out" });
-      });
-      each(dots, function (d, j) {
-        d.animate([{ transform: "scale(1)" }, { transform: "scale(1.65)", offset: 0.35 }, { transform: "scale(1)" }],
-          { duration: 700, delay: wait + 120 + j * 40, easing: "ease-out" });
-      });
+      var wait = 80, i;
+      if (at < plates.length) {            // supply, upward
+        for (i = at; i < plates.length; i++, wait += 110) {
+          if (i > at) flash(plates[i].top, "fill", c.top, "#d3dcd4", wait);
+          if (gaps[i]) each(gaps[i].up, function (el) { flash(el, "stroke", c.up, c.upHi, wait + 55); });
+        }
+        each(fans, function (el, j) { flash(el, "stroke", "rgba(251, 248, 243, 0.14)", "rgba(251, 248, 243, 0.8)", wait + j * 40, 700); });
+        each(dots, function (el, j) { flash(el, "transform", "scale(1)", "scale(1.65)", wait + 120 + j * 40, 700); });
+      }
+      wait = 80;                           // money, downward
+      if (at === plates.length) {
+        each(pays, function (el, j) { flash(el, "opacity", 0, 0.9, wait + j * 40, 700); });
+        wait += 520;
+      }
+      for (i = Math.min(at, plates.length) - 1; i >= 0; i--, wait += 110) {
+        if (gaps[i]) each(gaps[i].down, function (el) { flash(el, "stroke", c.pay, c.payHi, wait); });
+        flash(plates[i].side, "fill", c.side, c.paid, wait + 55);
+      }
     }
 
     function render() {
-      var id = state.hot || state.on, src = rest;
+      var id = state.hot || state.on, src = rest, at = place(id);
       rows.forEach(function (b) {
         var mine = b.dataset.layer === id;
         b.classList.toggle("is-on", mine);
@@ -229,6 +250,9 @@
         if (mine) src = { label: b.dataset.label, name: b.dataset.name, line: b.dataset.line };
       });
       marks.forEach(function (m) { m.classList.toggle("is-on", m.getAttribute("data-mark") === id); });
+      // the picked layer's own links: the posts just below it and just above it, or the lines to the ring for the top plate
+      gaps.forEach(function (g, i) { g.el.classList.toggle("is-live", at >= 0 && at < plates.length && (i === at || i === at - 1)); });
+      if (ring) ring.classList.toggle("is-near", at === plates.length - 1);
       [["label", src.label], ["name", src.name], ["line", src.line]].forEach(function (t) {
         if (cap[t[0]].textContent !== t[1]) cap[t[0]].textContent = t[1];
       });
@@ -237,7 +261,7 @@
       var id = b.dataset.layer;
       b.addEventListener("click", function () {
         state.on = state.on === id ? null : id; state.hot = null; render();
-        if (state.on) climb(id);
+        if (state.on) flow(id);
       });
       b.addEventListener("pointerenter", function (ev) { if (ev.pointerType === "mouse") { state.hot = id; render(); } });
       b.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse" && state.hot === id) { state.hot = null; render(); } });
@@ -245,10 +269,8 @@
       b.addEventListener("blur", function () { if (state.hot === id) { state.hot = null; render(); } });
       b.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && (state.on || state.hot)) { state.on = null; state.hot = null; render(); } });
     });
-    // the link is a plain jump to the portfolio; with the script it also opens the matching view of the map
-    if (link && portfolio) link.addEventListener("click", function () {
-      if (state.on === "ring") portfolio.show("public", null); else portfolio.show("ai", state.on);
-    });
+    // the link is a plain jump to the portfolio; with the script it also turns on the map's AI stack view
+    if (link && portfolio) link.addEventListener("click", function () { portfolio.show("ai", null); });
     render();
   }
 

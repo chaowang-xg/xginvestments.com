@@ -40,17 +40,23 @@ ITEMS = [
     ('detect', 'vc', False, 'Detection technology', 'Tools that find hazardous contamination on site.'),
     ('robot', 'vc', False, 'Robotics', 'Collaborative robots for the factory floor, and robot kits that teach children to code.'),
 ]
-# The layers of the build, bottom first: (map item, name beside its plate, the word in the thesis sentence).
-# This one list drives the thesis sentence, the thesis picture, the map's AI stack view and its line, so they cannot drift apart.
-LAYERS = [('power', 'Power', 'power'), ('semis', 'Chips', 'chips'), ('cloud', 'Cloud', 'cloud'),
-          ('space', 'Space', 'space'), ('auto', 'Autonomy', 'autonomous systems')]
-def listed(words):
-    return ', '.join(words[:-1]) + ' and ' + words[-1]
-AI_LENS = ('A lens', 'The AI stack', listed([n.lower() for _, n, _ in LAYERS]).capitalize() + ': the layers of the build.')
-assert {i[0] for i in ITEMS if i[2]} == {l[0] for l in LAYERS}, 'the AI flags in ITEMS and LAYERS must name the same industries'
+# The AI stack as the thesis picture draws it, bottom first: (id, name beside its plate, what the layer is and what it hands to the next).
+LAYERS = [
+    ('energy', 'Energy', 'The machines and electricity the build-out runs on. Every layer above starts here.'),
+    ('chips', 'Chips', 'The chips behind AI and the foundries that make them. They turn power into computing.'),
+    ('infra', 'Infrastructure', 'The data centers and networks that carry the computing. They turn chips and power into capacity.'),
+    ('models', 'Models', 'The AI models themselves, trained and run on that capacity. Applications are built on them.'),
+    ('apps', 'Applications', 'The software and machines that put the models to work. This is where every industry meets AI.'),
+]
+STACK = ('The AI stack', 'Each layer runs on the one below. What every industry spends on AI flows back down through all five.')
+FLOWS = ('Supply moves up', 'Money flows down')       # the two things that pass between neighbouring layers
+STACK_LINK = 'See the AI stack in our portfolio'
+# the portfolio map's AI stack view: the public industries flagged in ITEMS
+AI_LENS = ('A lens', 'The AI stack', 'Power, chips, cloud, space and autonomy: where our portfolio meets the build.')
 # the thesis, kept here so that the picture can quote it word for word
-THESIS_BUILD = (f'Artificial intelligence is becoming infrastructure, built in layers: {listed([w for _, _, w in LAYERS])}. '
+THESIS_BUILD = ('Artificial intelligence is becoming infrastructure, built in layers from energy and chips up to models and applications. '
                 'Each layer takes enormous capital and decades to mature, and we expect each to produce a handful of businesses the world cannot route around.')
+assert all(w in [n.lower() for _, n, _ in LAYERS] for w in ('energy', 'chips', 'models', 'applications')), 'the thesis sentence names layers the picture must have'
 THESIS_SPREAD = 'As AI works its way through every industry, the companies that use it best should pull ahead.'
 THESIS_BOTH = f'The gains are unlikely to stop with the builders. {THESIS_SPREAD} So we invest in both: those who build it and the businesses it makes stronger.'
 e = html.escape
@@ -115,17 +121,27 @@ def art(kind):
 
 # ---------------------------------------------------------------- thesis: the layers picture
 def layers():
-    """The thesis as a picture: one plate per layer of the build, set down bottom first, and above them a ring of dots for
-    the businesses AI makes stronger. Every row is a button; its caption quotes the map or the thesis, so no new claim is made."""
-    item = {i[0]: i for i in ITEMS}
+    """The thesis as a picture: one plate per layer of the AI stack, set down bottom first, and above them a ring of dots for
+    every industry that uses it. Posts join neighbouring plates: supply climbs the left ones, money comes down the right ones.
+    Every row is a button; its caption says what the layer is and what it hands to the next."""
     n = len(LAYERS)
     CX, A, B, T, P = 114, 94, 28, 11, 44          # plate: center x, half width, half height, thickness; P = distance between plates
     RX, RY, RING_Y, DOTS = 108, 30, 42, 10        # the ring above the stack
+    IN = 9                                        # the posts stand this far in from a plate's left and right corners
     top_y = RING_Y + RY + 26 + B                  # center of the top plate's upper face
     ys = [top_y + (n - 1 - i) * P for i in range(n)]   # index 0 is the bottom plate
     H = ys[0] + B + T + 9
     f = lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')
     art = [f'<svg class="layers-art" viewBox="0 0 340 {H}" aria-hidden="true" focusable="false">']
+    # posts first, so the plates cover their ends and a plate can lift without coming loose
+    rise = IN * B / A                             # how far the plate's edge has climbed or dropped at the post
+    xl, xr = CX - A + IN, CX + A - IN
+    for g in range(n - 1):                        # gap g lies between plate g and plate g + 1
+        lo, up = ys[g], ys[g + 1]
+        mid = (up + T + rise + lo - rise) / 2
+        art.append(f'<g class="lgap" data-gap="{g}" style="--g:{g}">'
+                   f'<path class="lpost lp-up" d="M{xl} {up + 6}V{lo + 6}"/><path class="lchev lp-up" d="M{xl - 4.5} {f(mid + 2.5)}l4.5 -5l4.5 5"/>'
+                   f'<path class="lpost lp-dn" d="M{xr} {up + 6}V{lo + 6}"/><path class="lchev lp-dn" d="M{xr - 4.5} {f(mid - 2.5)}l4.5 5l4.5 -5"/></g>')
     for i, (iid, _, _) in enumerate(LAYERS):
         y = ys[i]
         art.append(f'<g class="plate" data-mark="{iid}" style="--i:{i}">'
@@ -134,16 +150,17 @@ def layers():
                    f'<path class="ptop" d="M{CX - A} {y}L{CX} {y - B}L{CX + A} {y}L{CX} {y + B}Z"/>'
                    f'<path class="ptick" d="M{CX + A + 5} {f(y + T / 2)}h9"/></g>')
     dots = [(CX + RX * math.cos(math.radians((j + 0.5) * 360 / DOTS)), RING_Y + RY * math.sin(math.radians((j + 0.5) * 360 / DOTS))) for j in range(DOTS)]
+    fan = lambda cls: ''.join(f'<path class="{cls}" style="--j:{j}" d="M{CX} {ys[-1]}L{f(x)} {f(y)}"/>' for j, (x, y) in enumerate(dots))
     art.append('<g class="lring" data-mark="ring">')
-    art.append(''.join(f'<path class="lfan" style="--j:{j}" d="M{CX} {ys[-1]}L{f(x)} {f(y)}"/>' for j, (x, y) in enumerate(dots)))
+    art.append(fan('lfan') + fan('lpay'))         # the same lines twice: one set lights for supply going up, one for money coming down
     art.append(f'<ellipse class="lorbit" cx="{CX}" cy="{RING_Y}" rx="{RX}" ry="{RY}"/>')
     art.append(''.join(f'<circle class="ldot ld-{j % 3}" style="--j:{j}" cx="{f(x)}" cy="{f(y)}" r="4.5"/>' for j, (x, y) in enumerate(dots)))
     art.append('</g></svg>')
 
-    rest = ('Built in layers', AI_LENS[1], AI_LENS[2])   # as the page arrives; main.js changes the label to the hint below
+    rest = ('Built in layers',) + STACK          # as the page arrives; main.js changes the label to the hint below
     hint = 'Pick a layer'
-    ring = ('The businesses it makes stronger', 'Every industry', THESIS_SPREAD)
-    caps = [rest, (hint, rest[1], rest[2]), ring]
+    ring = ('The businesses it makes stronger', 'Every industry', THESIS_SPREAD + ' What they spend flows back down the stack.')
+    caps = [rest, (hint,) + STACK, ring]
     ly = lambda key, height: f';--ly:{pct(RING_Y / height * 100)}' if key == 'ring' else ''   # the ring's name sits beside the ring
     row = lambda key, cls, top, height, label, cap, i: (
         f'<button type="button" class="lrow {cls}" data-layer="{key}" data-label="{e(cap[0])}" data-name="{e(cap[1])}" data-line="{e(cap[2])}" '
@@ -151,16 +168,21 @@ def layers():
     ring_h = ys[-1] + T / 2 - P / 2
     rows = [row('ring', 'lrow-ring', 0, ring_h, 'Every industry', ring, n)]
     for i in range(n - 1, -1, -1):               # top plate first, as the eye reads the picture
-        iid, short, _ = LAYERS[i]
-        cap = ('Those who build it', item[iid][3], item[iid][4])
+        iid, name, line = LAYERS[i]
+        cap = ('Those who build it', name, line)
         caps.append(cap)
-        rows.append(row(iid, 'lrow-plate', ys[i] + T / 2 - P / 2, P, short, cap, i))
+        rows.append(row(iid, 'lrow-plate', ys[i] + T / 2 - P / 2, P, name, cap, i))
     # hidden copies of every caption share the live one's grid cell, so the caption is always as tall as the tallest and nothing moves
     sizers = ''.join(f'<div class="lcap-size" aria-hidden="true"><div class="lcap-head"><p class="label">{e(a)}</p><p class="lcap-name">{e(b)}</p></div><p class="lcap-line">{e(c)}</p></div>' for a, b, c in caps)
-    pic = f'<div class="layers-pic" data-build role="group" aria-label="{e(AI_LENS[1])}, layer by layer">{"".join(art)}{"".join(rows)}</div>'
+    arrow = lambda d: f'<svg class="lkey-i" viewBox="0 0 12 14" aria-hidden="true" focusable="false"><path d="{d}"/></svg>'
+    key = ('<ul class="lkey">'
+           f'<li class="lkey-up">{arrow("M6 13V2M2 6l4 -4l4 4")}{e(FLOWS[0])}</li>'
+           f'<li class="lkey-dn">{arrow("M6 1v11M2 8l4 4l4 -4")}{e(FLOWS[1])}</li></ul>')
+    pic = (f'<div class="layers-fig"><div class="layers-pic" data-build role="group" aria-label="{e(STACK[0])}, layer by layer">{"".join(art)}{"".join(rows)}</div>'
+           f'{key}</div>')
     cap = ('<div class="lcap" data-reveal style="--d:2">'
-           f'<div class="lcap-slot"><div class="lcap-live" aria-live="polite"><div class="lcap-head"><p class="label lcap-label" data-hint="{hint}">{rest[0]}</p><p class="lcap-name">{rest[1]}</p></div><p class="lcap-line">{e(rest[2])}</p></div>{sizers}</div>'
-           '<a class="llink" href="#portfolio" data-layers-link>See these in the portfolio</a>'
+           f'<div class="lcap-slot"><div class="lcap-live" aria-live="polite"><div class="lcap-head"><p class="label lcap-label" data-hint="{hint}">{rest[0]}</p><p class="lcap-name">{e(rest[1])}</p></div><p class="lcap-line">{e(rest[2])}</p></div>{sizers}</div>'
+           f'<a class="llink" href="#portfolio" data-layers-link>{e(STACK_LINK)}</a>'
            '</div>')
     return pic + '\n' + cap
 

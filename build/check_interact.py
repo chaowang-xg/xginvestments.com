@@ -19,8 +19,10 @@ PHONE = '() => [document.querySelector(".ocap-name").textContent, document.query
 TOPS = '() => [...document.querySelectorAll("#portfolio .tbtn, #portfolio .cap, #portfolio .map, #portfolio .orbit, #portfolio .oline-slot, #portfolio .otabs, #portfolio .ghead, #portfolio .gpanels, #portfolio .chip, #portfolio .ai-btn, #portfolio .note, #innobridge")].filter(e => e.getBoundingClientRect().width).map(e => Math.round(e.getBoundingClientRect().top + scrollY) + ":" + Math.round(e.getBoundingClientRect().height)).join(",")'
 # the thesis picture: its caption, and everything in the band that must stay put when the caption changes
 LCAP = '() => [document.querySelector(".lcap-label").textContent, document.querySelector(".lcap-name").textContent, document.querySelector(".lcap-line").textContent.slice(0, 44)]'
-LTOPS = '() => [...document.querySelectorAll("#thesis .statement, #thesis .layers-pic, #thesis .lcap, #thesis .lcap-slot, #thesis .llink, #thesis .thesis-cols p, #approach")].map(e => Math.round(e.getBoundingClientRect().top + scrollY) + ":" + Math.round(e.getBoundingClientRect().height)).join(",")'
+LTOPS = '() => [...document.querySelectorAll("#thesis .statement, #thesis .layers-pic, #thesis .lkey, #thesis .lcap, #thesis .lcap-slot, #thesis .llink, #thesis .thesis-cols p, #approach")].map(e => Math.round(e.getBoundingClientRect().top + scrollY) + ":" + Math.round(e.getBoundingClientRect().height)).join(",")'
 LREST = ['Pick a layer', 'The AI stack']
+# which parts of the picture are lit: the picked plate or ring, the posts on either side of it, and the lines to the ring for the top plate
+LLIT = '() => [[...document.querySelectorAll("[data-mark].is-on")].map(m => m.getAttribute("data-mark")).join("+"), [...document.querySelectorAll(".lgap.is-live")].map(g => g.dataset.gap).join("+"), document.querySelector(".lring").classList.contains("is-near")]'
 BAR = '() => { const b = document.querySelector("[data-topbar]"), h = document.querySelector("[data-header]"); return [b.classList.contains("is-on"), b.hasAttribute("inert"), h.hasAttribute("inert"), [...b.querySelectorAll("nav a[aria-current]")].map(a => a.textContent).join("+")]; }'
 
 with sync_playwright() as p:
@@ -58,7 +60,7 @@ with sync_playwright() as p:
     # to the slim bar, not to the page header out of sight at the top
     pg.keyboard.press('Shift+Tab'); pg.keyboard.press('Shift+Tab'); pg.focus('.tbtn[data-lens="public"]'); pg.keyboard.press('Shift+Tab'); pg.wait_for_timeout(200)
     back = pg.evaluate('() => document.activeElement.textContent')
-    print('shift+tab from the map lands on', back, ok(back == 'See these in the portfolio'))
+    print('shift+tab from the map lands on', back, ok(back == 'See the AI stack in our portfolio'))
     pg.focus('[data-layer]'); pg.wait_for_timeout(600); pg.keyboard.press('Shift+Tab'); pg.wait_for_timeout(300)
     back = pg.evaluate('() => [!!document.activeElement.closest("[data-topbar]"), document.activeElement.textContent, Math.round(scrollY) > 600]')
     print('shift+tab from the first control on the page lands on', back, ok(back == [True, 'InnoBridge', True]))
@@ -114,41 +116,44 @@ with sync_playwright() as p:
     pg.goto(URL, wait_until='networkidle'); pg.evaluate('document.fonts.ready')
     early = pg.evaluate('() => [document.querySelector(".layers-pic").classList.contains("is-in"), getComputedStyle(document.querySelector(".plate")).opacity]')
     to(pg, '.layers-pic', 200); pg.wait_for_timeout(2300)
-    built = pg.evaluate('() => [document.querySelector(".layers-pic").classList.contains("is-in"), [...document.querySelectorAll(".plate, .lring, .lrow")].filter(e => getComputedStyle(e).opacity != "1").length]')
+    built = pg.evaluate('() => [document.querySelector(".layers-pic").classList.contains("is-in"), [...document.querySelectorAll(".plate, .lring, .lrow, .lgap, .lkey")].filter(e => getComputedStyle(e).opacity != "1").length]')
     print('layers build', early, built, ok(early == [False, '0'] and built == [True, 0]))
     s = pg.evaluate(LCAP); print('layers at rest', s, ok(s[:2] == LREST))
-    pg.hover('[data-layer="semis"]'); pg.wait_for_timeout(300); s = pg.evaluate(LCAP)
-    lit = pg.evaluate('() => [...document.querySelectorAll("[data-mark].is-on")].map(m => m.getAttribute("data-mark")).join("+")')
-    print('layers hover chips', s, lit, ok(s[1] == 'Semiconductors' and lit == 'semis'))
-    pg.mouse.move(900, 300); pg.wait_for_timeout(200); s = pg.evaluate(LCAP); print('layers pointer away', ok(s[:2] == LREST))
-    pg.click('[data-layer="power"]'); pg.wait_for_timeout(250)
+    pg.hover('[data-layer="chips"]'); pg.wait_for_timeout(300); s = pg.evaluate(LCAP); lit = pg.evaluate(LLIT)
+    print('layers hover chips', s, lit, ok(s[:2] == ['Those who build it', 'Chips'] and lit == ['chips', '0+1', False]))
+    pg.hover('[data-layer="apps"]'); pg.wait_for_timeout(300); lit = pg.evaluate(LLIT)
+    print('layers hover the top layer: one gap and the lines to the ring', lit, ok(lit == ['apps', '3', True]))
+    pg.mouse.move(900, 300); pg.wait_for_timeout(200); s = pg.evaluate(LCAP); lit = pg.evaluate(LLIT); print('layers pointer away', ok(s[:2] == LREST and lit == ['', '', False]))
+    pg.click('[data-layer="energy"]'); pg.wait_for_timeout(250)
     pulse = pg.evaluate('() => document.querySelector(".layers-pic").getAnimations({ subtree: true }).filter(a => !a.animationName && a.playState == "running").length')
-    pg.mouse.move(900, 300); pg.wait_for_timeout(200); s = pg.evaluate(LCAP)
-    print('layers click power', s, 'pulse', pulse, ok(s[1] == 'Power and equipment' and pulse > 4 and pg.get_attribute('[data-layer="power"]', 'aria-pressed') == 'true'))
-    pg.keyboard.press('Shift+Tab'); pg.wait_for_timeout(150); s = pg.evaluate(LCAP); print('layers keyboard: one row up', s[1], ok(s[1] == 'Semiconductors'))
+    pg.mouse.move(900, 300); pg.wait_for_timeout(200); s = pg.evaluate(LCAP); lit = pg.evaluate(LLIT)
+    print('layers click energy', s, lit, 'pulse', pulse, ok(s[1] == 'Energy' and lit == ['energy', '0', False] and pulse > 4 and pg.get_attribute('[data-layer="energy"]', 'aria-pressed') == 'true'))
+    pg.keyboard.press('Shift+Tab'); pg.wait_for_timeout(150); s = pg.evaluate(LCAP); print('layers keyboard: one row up', s[1], ok(s[1] == 'Chips'))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(150); s = pg.evaluate(LCAP); print('layers escape', ok(s[:2] == LREST))
     pg.keyboard.press('Enter'); pg.wait_for_timeout(150); pg.mouse.move(900, 300)
     pg.click('[data-layers-link]'); pg.wait_for_timeout(1200)
-    there = pg.evaluate('() => [location.hash, document.querySelector(".cap-name").textContent, document.querySelector(".pf-wide .ai-btn").getAttribute("aria-pressed"), document.querySelectorAll(".mnode.is-lit").length + document.querySelectorAll(".mnode.is-hot").length, Math.abs(Math.round(document.querySelector("#portfolio").getBoundingClientRect().top)) < 120]')
-    print('layers link with chips picked', there, ok(there == ['#portfolio', 'Semiconductors', 'true', 5, True]))
-    to(pg, '.layers-pic', 200); pg.wait_for_timeout(200); pg.click('[data-layer="ring"]'); pg.wait_for_timeout(200); s = pg.evaluate(LCAP)
-    pg.click('[data-layers-link]'); pg.wait_for_timeout(1200)
-    there = pg.evaluate('() => [document.querySelector(".cap-name").textContent, document.querySelector(".pf-wide .ai-btn").getAttribute("aria-pressed"), document.querySelectorAll(".mnode.is-hot").length]')
-    print('layers ring, then link', s[1], there, ok(s[1] == 'Every industry' and there == ['Public equities', 'false', 0]))
+    MAP = '() => [location.hash, document.querySelector(".cap-name").textContent, document.querySelector(".pf-wide .ai-btn").getAttribute("aria-pressed"), document.querySelectorAll(".mnode.is-lit").length, document.querySelectorAll(".mnode.is-hot").length, Math.abs(Math.round(document.querySelector("#portfolio").getBoundingClientRect().top)) < 120]'
+    there = pg.evaluate(MAP)
+    print('layers link with chips picked: the AI stack view, no industry singled out', there, ok(there == ['#portfolio', 'The AI stack', 'true', 5, 0, True]))
+    pg.click('.pf-wide .ai-btn'); pg.wait_for_timeout(200)   # view off again
+    to(pg, '.layers-pic', 200); pg.wait_for_timeout(200); pg.click('[data-layer="ring"]'); pg.wait_for_timeout(200); s = pg.evaluate(LCAP); lit = pg.evaluate(LLIT)
+    pulse = pg.evaluate('() => document.querySelector(".layers-pic").getAnimations({ subtree: true }).filter(a => !a.animationName && a.playState == "running").length')
+    pg.click('[data-layers-link]'); pg.wait_for_timeout(1200); there = pg.evaluate(MAP)
+    print('layers ring, then link', s[1], lit, 'pulse', pulse, there, ok(s[1] == 'Every industry' and lit == ['ring', '', False] and pulse > 4 and there == ['#portfolio', 'The AI stack', 'true', 5, 0, True]))
     print('errors layers', errs, FLAG if errs else ''); c.close()
 
     # ---- thesis picture on a phone: taps pick and unpick, the rows are big enough for a finger, the names stay on screen
     c = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); pg = c.new_page(); pg.goto(URL, wait_until='networkidle'); pg.evaluate('document.fonts.ready')
     to(pg, '.layers-pic', 70); pg.wait_for_timeout(2300)
-    pg.tap('[data-layer="cloud"]'); pg.wait_for_timeout(300); s1 = pg.evaluate(LCAP)
-    pg.tap('[data-layer="cloud"]'); pg.wait_for_timeout(300); s2 = pg.evaluate(LCAP)
+    pg.tap('[data-layer="infra"]'); pg.wait_for_timeout(300); s1 = pg.evaluate(LCAP)
+    pg.tap('[data-layer="infra"]'); pg.wait_for_timeout(300); s2 = pg.evaluate(LCAP)
     pg.tap('[data-layer="ring"]'); pg.wait_for_timeout(300); s3 = pg.evaluate(LCAP)
     rows = pg.evaluate('() => Math.round(Math.min(...[...document.querySelectorAll(".lrow")].map(r => r.getBoundingClientRect().height)))')
     pg.screenshot(path=OUT + 'i-phone-layers.png')
-    print('layers taps', s1[1], '|', s2[1], '|', s3[1], 'smallest row', rows, ok(s1[1] == 'Cloud and platforms' and s2[:2] == LREST and s3[1] == 'Every industry' and rows >= 40))
+    print('layers taps', s1[1], '|', s2[1], '|', s3[1], 'smallest row', rows, ok(s1[1] == 'Infrastructure' and s2[:2] == LREST and s3[1] == 'Every industry' and rows >= 40))
     pg.tap('[data-layers-link]'); pg.wait_for_timeout(1500)
     there = pg.evaluate('() => [document.querySelector(".oline-label").textContent, document.querySelector(".pf-narrow .ai-btn").getAttribute("aria-pressed")]')
-    print('layers ring, then link on the phone', there, ok(there == ['Asset type', 'false'])); c.close()
+    print('layers link on the phone: the AI stack view', there, ok(there == ['A lens', 'true'])); c.close()
 
     # ---- thesis picture, steady: at every layout, picking each row in turn moves nothing in the band or below it
     for w in (320, 360, 390, 430, 600, 669, 820, 951, 1024, 1100, 1280, 1920):
@@ -203,7 +208,7 @@ with sync_playwright() as p:
     plain = pg.evaluate('() => [[...document.querySelectorAll(".chip")].filter(c => getComputedStyle(c).visibility == "visible").length, document.querySelectorAll(".chip").length, [...document.querySelectorAll("[data-reveal]")].filter(e => getComputedStyle(e).opacity != "1").length, getComputedStyle(document.querySelector(".otabs")).display, getComputedStyle(document.querySelector("[data-topbar]")).visibility]')
     print('no script', plain, ok(plain[0] == plain[1] and plain[2] == 0 and plain[3] == 'none' and plain[4] == 'hidden'))
     # the thesis picture is all there, and its caption does not ask for a pick that cannot happen
-    still = pg.evaluate('() => [document.querySelector(".lcap-label").textContent, [...document.querySelectorAll(".plate, .lring, .lrow")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelector("[data-layers-link]").getAttribute("href")]')
+    still = pg.evaluate('() => [document.querySelector(".lcap-label").textContent, [...document.querySelectorAll(".plate, .lring, .lrow, .lgap, .lkey")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelector("[data-layers-link]").getAttribute("href")]')
     print('no script, layers', still, ok(still == ['Built in layers', 0, '#portfolio'])); c.close()
 
     # ---- reduced motion: nothing animates, nothing is held back, the map does not tour
@@ -212,9 +217,9 @@ with sync_playwright() as p:
     to(pg, '#portfolio .map'); pg.wait_for_timeout(3000)
     calm = pg.evaluate('() => [document.documentElement.classList.contains("js-motion"), [...document.querySelectorAll("[data-reveal]")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelectorAll("#portfolio .is-hot").length, document.getAnimations().filter(a => !a.animationName && a.playState == "running").length]')
     print('reduced: motion class, held back, tour, pulses', calm, ok(calm == [False, 0, 0, 0]))
-    to(pg, '.layers-pic', 200); pg.click('[data-layer="power"]'); pg.wait_for_timeout(300)
-    calm = pg.evaluate('() => [document.querySelector(".layers-pic").getAnimations({ subtree: true }).length, [...document.querySelectorAll(".plate, .lring, .lrow")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelector(".lcap-name").textContent]')
-    print('reduced, layers: animations, held back, pick still works', calm, ok(calm == [0, 0, 'Power and equipment']))
+    to(pg, '.layers-pic', 200); pg.click('[data-layer="energy"]'); pg.wait_for_timeout(300)
+    calm = pg.evaluate('() => [document.querySelector(".layers-pic").getAnimations({ subtree: true }).length, [...document.querySelectorAll(".plate, .lring, .lrow, .lgap, .lkey")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelector(".lcap-name").textContent]')
+    print('reduced, layers: animations, held back, pick still works', calm, ok(calm == [0, 0, 'Energy']))
     c.close()
 
     # ---- 404
