@@ -458,7 +458,7 @@
     each(doc.querySelectorAll("[data-build]"), function (el) { built.observe(el); });
   }
 
-  // ------------------------------------------------------------ slim bar: shows once the header has scrolled away, marks the current section
+  // ------------------------------------------------------------ glass bar: shows once the header has scrolled away, marks the current section
   function initTopbar() {
     var bar = doc.querySelector("[data-topbar]"), head = doc.querySelector("[data-header]");
     if (!bar || !head || !hasIO) return;
@@ -477,7 +477,16 @@
     }).observe(head);
     each([head, bar], function (el) { el.addEventListener("focusout", function () { setTimeout(sync, 0); }); });
 
-    var links = {}, ids = [], inView = {};
+    var links = {}, ids = [], inView = {}, pill = bar.querySelector(".topbar-pill"), at = null;
+    // The pill takes the place and width of the current link. The first time it appears where it belongs; after that it slides.
+    function place() {
+      if (!pill || !at) return;
+      if (!pill.style.width) { pill.style.transition = "none"; }
+      pill.style.width = at.offsetWidth + "px"; pill.style.transform = "translateX(" + at.offsetLeft + "px)"; pill.style.opacity = "1";
+      if (pill.style.transition) { void pill.offsetWidth; pill.style.transition = ""; }
+    }
+    window.addEventListener("resize", place);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(place);
     each(bar.querySelectorAll("nav a"), function (a) {
       var id = a.getAttribute("href").slice(1);
       if (doc.getElementById(id)) { links[id] = a; ids.push(id); }
@@ -490,6 +499,7 @@
       ids.forEach(function (id) {
         if (id === now) links[id].setAttribute("aria-current", "location"); else links[id].removeAttribute("aria-current");
       });
+      at = links[now]; place();
     }, { rootMargin: "-45% 0px -55% 0px" });   // a line a little above the middle of the window
     ids.forEach(function (id) { spy.observe(doc.getElementById(id)); });
   }
