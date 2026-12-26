@@ -17,6 +17,8 @@ The share image (`assets/og-image.png`) is rendered by `build/make_og.py`; rerun
 
 ## Notes
 
+- The look is XG Design 2027. Colors, fonts, glass, the light behind the top, corners and motion are the generated block at the top of `build/styles.css`: change them in `design/xg-design/` of the xg-system repo, then run `python3 design/xg-design/export.py --website PATH` there, and `check.py --website PATH`. The shades of the pictures are the site's own.
+- The glass bar takes over once the header has scrolled away. `main.js` slides the sage pill to the current section (`place`).
 - Copy lives in one place: the HTML that `build_site.py` writes. `main.js` reads the portfolio text from the page's data attributes.
 - The InnoBridge "Writing" block is in the page but hidden (`hidden` attribute); remove that attribute once the first research note is posted.
 - Breakpoints follow the approved design boards: phone under 600px (iPhone Duo outer screen is 382px wide), 600px (Duo inner screen upright, 669px), 900px (Duo inner screen sideways, 951px), 1100px desktop.

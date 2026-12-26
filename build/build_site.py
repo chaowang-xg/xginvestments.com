@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '5'
+VERSION = '6'
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
@@ -344,11 +344,11 @@ def page():
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="topbar" data-topbar inert>
-<div class="wrap topbar-in">
+<div class="topbar-in">
 <a class="brand" href="#top" aria-label="XG Investments, back to top"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments</span></a>
-<nav aria-label="Sections, quick bar"><a href="#thesis">Thesis</a><a href="#approach">Approach</a><a href="#portfolio">Portfolio</a><a href="#innobridge">InnoBridge</a></nav>
-</div>
+<nav aria-label="Sections, quick bar"><i class="topbar-pill" aria-hidden="true"></i><a href="#thesis">Thesis</a><a href="#approach">Approach</a><a href="#portfolio">Portfolio</a><a href="#innobridge">InnoBridge</a></nav>
 <div class="topbar-line" aria-hidden="true"></div>
+</div>
 </div>
 
 <header class="site-header wrap" id="top" data-header>
