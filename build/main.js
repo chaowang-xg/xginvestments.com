@@ -22,6 +22,16 @@
   initArrival();
   initTopbar();
   initCompass();
+  initYear();
+
+  // ------------------------------------------------------------ footer year
+  // The page is built with the year it was built in. Here it follows the visitor's calendar, and never goes back behind the built year.
+  function initYear() {
+    var el = doc.querySelector("[data-year]");
+    if (!el) return;
+    var now = new Date().getFullYear();
+    if (now > parseInt(el.textContent, 10)) el.textContent = String(now);
+  }
 
   // ------------------------------------------------------------ portfolio map
   function initPortfolio(root) {

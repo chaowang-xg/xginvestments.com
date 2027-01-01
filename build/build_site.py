@@ -1,12 +1,14 @@
 """Builds the live XG Investments site into ../site from the approved design (canvas v1796659953)."""
-import json, math, os, re, shutil, html
+import datetime, json, math, os, re, shutil, html
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'docs') + '/'
 FONT_SRC = os.path.join(HERE, 'vendor', 'fonts') + '/'
 LOGO_SRC = os.path.join(HERE, 'vendor', 'xg-symbol.svg')
 SITE_URL = 'https://www.xginvestments.com/'
-VERSION = '6'
+VERSION = '7'
+# The footer is built with this year. main.js moves it forward to the visitor's calendar year, so it needs no edit each January.
+YEAR = datetime.date.today().year
 # Turn on once the domain's DNS points at GitHub Pages; until then the site is checked at chaowang-xg.github.io/xginvestments.com/
 PUBLISH_CNAME = True
 
@@ -438,7 +440,7 @@ def page():
 <p class="foot-brand"><img src="assets/xg-symbol.svg" width="24" height="24" alt=""><span>XG Investments LLC</span></p>
 <div class="foot-legal">
 <p>XG Investments LLC is a private fund and takes no outside investors. Nothing on this site is an offer, a solicitation or investment advice.</p>
-<p>© 2027 XG Investments LLC</p>
+<p>© <span data-year>{YEAR}</span> XG Investments LLC</p>
 </div>
 </div>
 </div>
