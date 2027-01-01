@@ -1,5 +1,5 @@
 """Drives the built site the way a visitor would and prints what it finds. A line that ends in '<-- check' needs a look."""
-import os, threading, http.server, functools, socketserver
+import os, re, threading, http.server, functools, socketserver
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
 from playwright.sync_api import sync_playwright
 SITE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs'); OUT = '/tmp/xg-site-check/'; os.makedirs(OUT, exist_ok=True)
@@ -209,7 +209,16 @@ with sync_playwright() as p:
     print('no script', plain, ok(plain[0] == plain[1] and plain[2] == 0 and plain[3] == 'none' and plain[4] == 'hidden'))
     # the thesis picture is all there, and its caption does not ask for a pick that cannot happen
     still = pg.evaluate('() => [document.querySelector(".lcap-label").textContent, [...document.querySelectorAll(".plate, .lring, .lrow, .lgap, .lkey")].filter(e => getComputedStyle(e).opacity != "1").length, document.querySelector("[data-layers-link]").getAttribute("href")]')
-    print('no script, layers', still, ok(still == ['Built in layers', 0, '#portfolio'])); c.close()
+    print('no script, layers', still, ok(still == ['Built in layers', 0, '#portfolio']))
+    FOOT = '() => document.querySelector(".foot-legal p:last-child").textContent'
+    built = pg.evaluate(FOOT); c.close()
+
+    # ---- the footer year follows the calendar, and never goes back behind the year the page was built in
+    years = [built]
+    for when in ('2031-07-01T12:00:00', '2019-07-01T12:00:00'):
+        c = b.new_context(viewport={'width': 1280, 'height': 900}); pg = c.new_page(); pg.clock.set_fixed_time(when); pg.goto(URL, wait_until='networkidle')
+        years.append(pg.evaluate(FOOT)); c.close()
+    print('footer year: no script, a visit in 2031, a clock set to 2019', years, ok(bool(re.fullmatch(r'© 20\d\d XG Investments LLC', built)) and years == [built, '© 2031 XG Investments LLC', built]))
 
     # ---- reduced motion: nothing animates, nothing is held back, the map does not tour
     c = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce'); pg = c.new_page(); pg.goto(URL, wait_until='networkidle')
